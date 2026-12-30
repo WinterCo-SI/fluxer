@@ -49,7 +49,6 @@ import type {MessageAttachment, MessageEmbed, MessageReference} from '@app/api/d
 import type {ThreadViewer} from '@app/api/experiment/ChannelThreadsGate';
 import type {FavoriteMemeRepository} from '@app/api/favorite_meme/FavoriteMemeRepository';
 import {getFavorites} from '@app/api/favorites/FavoritesModule';
-import {contentModerationService} from '@app/api/infrastructure/ContentModerationService';
 import {emitProductEvent} from '@app/api/infrastructure/events/ProductEvents';
 import type {GatewayChannelMention, IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import type {ISnowflakeService} from '@app/api/infrastructure/ISnowflakeService';
@@ -437,18 +436,6 @@ export class MessageSendService {
 		data: MessageRequest;
 		guildFeatures: Iterable<string> | null;
 	}): boolean {
-		if (data.username != null) {
-			if (!user?.isBot) {
-				throw InputValidationError.fromCode('username', ValidationErrorCodes.MESSAGE_USERNAME_REQUIRES_BOT);
-			}
-			contentModerationService.scanText(data.username, {
-				userId: user.id,
-				guildId: null,
-				channelId: null,
-				messageId: null,
-				surface: 'message_content',
-			});
-		}
 		const isForwardMessage = data.message_reference?.type === MessageReferenceTypes.FORWARD;
 		if (isForwardMessage) {
 			if (!data.message_reference?.channel_id || !data.message_reference?.message_id) {
@@ -921,7 +908,6 @@ export class MessageSendService {
 						messageId,
 						channelId,
 						user,
-						webhookName: data.username ?? undefined,
 						type: this.getMessageTypeForRequest(data),
 						content: data.content,
 						flags: this.deps.validationService.calculateMessageFlags(data),
@@ -1506,7 +1492,6 @@ export class MessageSendService {
 						messageId,
 						channelId,
 						user,
-						webhookName: data.username ?? undefined,
 						type: this.getMessageTypeForRequest(data),
 						content: data.content,
 						flags: data.flags ? data.flags & SENDABLE_MESSAGE_FLAGS : 0,

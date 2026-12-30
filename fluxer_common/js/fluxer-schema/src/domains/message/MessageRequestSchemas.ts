@@ -26,7 +26,6 @@ import {
 	withOpenApiType,
 } from '@fluxer/schema/src/primitives/SchemaPrimitives';
 import {AttachmentURLType, URLType} from '@fluxer/schema/src/primitives/UrlValidators';
-import {WebhookNameType} from '@fluxer/schema/src/primitives/UserValidators';
 import {schemaMetadata} from '@fluxer/schema/src/SchemaMetadata';
 import {z} from 'zod';
 
@@ -362,11 +361,6 @@ export const MessageRequestSchema = z
 		favorite_item_id: SnowflakeType.nullish().describe('ID of a favorite to send as a file'),
 		sticker_ids: z.array(SnowflakeType).max(3).nullish().describe('Array of sticker IDs to include (max 3)'),
 		tts: z.boolean().optional().describe('Whether this is a text-to-speech message'),
-		username: z
-			.preprocess(omitEmptyString, WebhookNameType.nullish())
-			.describe(
-				'Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.',
-			),
 	})
 	.partial();
 
