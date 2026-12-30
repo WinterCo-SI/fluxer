@@ -449,6 +449,9 @@ export class MessageSendService {
 				surface: 'message_content',
 			});
 		}
+		if (data.avatar_url != null && !user?.isBot) {
+			throw InputValidationError.fromCode('avatar_url', ValidationErrorCodes.MESSAGE_AVATAR_URL_REQUIRES_BOT);
+		}
 		const isForwardMessage = data.message_reference?.type === MessageReferenceTypes.FORWARD;
 		if (isForwardMessage) {
 			if (!data.message_reference?.channel_id || !data.message_reference?.message_id) {
@@ -682,6 +685,7 @@ export class MessageSendService {
 		data,
 		requestCache,
 		forumStarter,
+		avatarHash,
 	}: {
 		user: User;
 		viewer: ThreadViewer;
@@ -689,6 +693,8 @@ export class MessageSendService {
 		data: MessageRequest;
 		requestCache: RequestCache;
 		forumStarter?: {parentAuth: AuthenticatedChannel};
+		/** Stored avatar of a bot's per-message avatar_url, already fetched by the caller. */
+		avatarHash?: string | null;
 	}): Promise<SendMessageResult> {
 		const authChannel = await this.deps.channelAuthService.getChannelAuthenticated({
 			userId: user.id,
@@ -922,6 +928,7 @@ export class MessageSendService {
 						channelId,
 						user,
 						webhookName: data.username ?? undefined,
+						webhookAvatar: avatarHash ?? undefined,
 						type: this.getMessageTypeForRequest(data),
 						content: data.content,
 						flags: this.deps.validationService.calculateMessageFlags(data),

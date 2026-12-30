@@ -471,7 +471,7 @@ export class WebhookService {
 		const thread = await this.resolveWebhookThread(webhook, threadId);
 		const attachments = data.attachments?.filter((attachment) => this.isUploadedAttachmentData(attachment));
 		const avatar = data.avatar_url
-			? await this.getWebhookAvatar({webhookId: webhook.id, avatarUrl: data.avatar_url})
+			? await this.resolveExternalAvatar({entityId: webhook.id, avatarUrl: data.avatar_url})
 			: null;
 		const messageData: MessageRequest = {
 			content: data.content,
@@ -898,17 +898,22 @@ export class WebhookService {
 		});
 	}
 
-	private async getWebhookAvatar({
-		webhookId,
+	/**
+	 * Fetches a per-message avatar URL and stores it under avatars/{entityId}, for a
+	 * webhook message or a bot message. Returns the stored hash, or null when the
+	 * image can't be fetched so the message goes out without it.
+	 */
+	async resolveExternalAvatar({
+		entityId,
 		avatarUrl: requestedAvatarUrl,
 	}: {
-		webhookId: WebhookID;
+		entityId: bigint;
 		avatarUrl: string | null;
 	}): Promise<string | null> {
 		if (!requestedAvatarUrl || isGuardedAttachmentUrl(requestedAvatarUrl)) return null;
 		const avatarUrl = stripOwnAttachmentSignature(requestedAvatarUrl);
 		try {
-			const cacheKey = `webhook:${webhookId}:avatar:${avatarUrl}`;
+			const cacheKey = `webhook:${entityId}:avatar:${avatarUrl}`;
 			const avatarCache = await this.cacheService.get<string>(cacheKey);
 			if (avatarCache === WEBHOOK_AVATAR_MISSING_CACHE_VALUE) return null;
 			if (avatarCache) return avatarCache;
@@ -924,7 +929,7 @@ export class WebhookService {
 			}
 			const avatar = await this.avatarService.uploadAvatar({
 				prefix: 'avatars',
-				entityId: webhookId,
+				entityId,
 				errorPath: 'avatar',
 				base64Image: metadata.base64,
 			});
@@ -932,8 +937,8 @@ export class WebhookService {
 			return avatar;
 		} catch (error) {
 			Logger.warn(
-				{error, webhookId: webhookId.toString(), avatarUrl},
-				'Failed to fetch webhook avatar, proceeding without custom avatar',
+				{error, entityId: entityId.toString(), avatarUrl},
+				'Failed to fetch per-message avatar, proceeding without it',
 			);
 			return null;
 		}
@@ -956,7 +961,10 @@ export class WebhookService {
 	}): Promise<string | null> {
 		const base = hostedMediaBaseUrl();
 		if (base === null) return null;
-		return this.getWebhookAvatar({webhookId, avatarUrl: `${base}/${HOSTED_WEBHOOK_AVATAR_FILES[provider]}`});
+		return this.resolveExternalAvatar({
+			entityId: webhookId,
+			avatarUrl: `${base}/${HOSTED_WEBHOOK_AVATAR_FILES[provider]}`,
+		});
 	}
 
 	private getWebhookMetadata(webhook: Webhook): Record<string, string> | undefined {
