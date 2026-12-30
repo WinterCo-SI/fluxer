@@ -10091,6 +10091,101 @@
 			],
 			"primary_key": "((guild_id), user_id)",
 			"options": "default_time_to_live = 7776000"
+		},
+		{
+			"name": "sso_user_groups",
+			"columns": [
+				{"name": "user_id", "type": "bigint"},
+				{"name": "claim_groups", "type": "set<text>"},
+				{"name": "scim_groups", "type": "set<text>"}
+			],
+			"primary_key": "((user_id))",
+			"options": ""
+		},
+		{
+			"name": "scim_users",
+			"columns": [
+				{"name": "partition", "type": "text"},
+				{"name": "id", "type": "text"},
+				{"name": "user_id", "type": "bigint"},
+				{"name": "user_name", "type": "text"},
+				{"name": "user_name_lower", "type": "text"},
+				{"name": "external_id", "type": "text"},
+				{"name": "display_name", "type": "text"},
+				{"name": "active", "type": "boolean"},
+				{"name": "email", "type": "text"}
+			],
+			"primary_key": "((partition), id)",
+			"options": ""
+		},
+		{
+			"name": "scim_users_by_user_name",
+			"columns": [
+				{"name": "user_name_lower", "type": "text"},
+				{"name": "id", "type": "text"}
+			],
+			"primary_key": "((user_name_lower), id)",
+			"options": ""
+		},
+		{
+			"name": "scim_users_by_external_id",
+			"columns": [
+				{"name": "external_id", "type": "text"},
+				{"name": "id", "type": "text"}
+			],
+			"primary_key": "((external_id), id)",
+			"options": ""
+		},
+		{
+			"name": "scim_groups",
+			"columns": [
+				{"name": "partition", "type": "text"},
+				{"name": "id", "type": "text"},
+				{"name": "display_name", "type": "text"},
+				{"name": "display_name_lower", "type": "text"},
+				{"name": "external_id", "type": "text"},
+				{"name": "members", "type": "set<text>"}
+			],
+			"primary_key": "((partition), id)",
+			"options": ""
+		},
+		{
+			"name": "scim_groups_by_display_name",
+			"columns": [
+				{"name": "display_name_lower", "type": "text"},
+				{"name": "id", "type": "text"}
+			],
+			"primary_key": "((display_name_lower), id)",
+			"options": ""
+		},
+		{
+			"name": "scim_groups_by_external_id",
+			"columns": [
+				{"name": "external_id", "type": "text"},
+				{"name": "id", "type": "text"}
+			],
+			"primary_key": "((external_id), id)",
+			"options": ""
+		},
+		{
+			"name": "guild_sso_configs",
+			"columns": [
+				{"name": "guild_id", "type": "bigint"},
+				{"name": "role_mappings", "type": "text"},
+				{"name": "join_required_groups", "type": "set<text>"},
+				{"name": "auto_join_groups", "type": "set<text>"}
+			],
+			"primary_key": "((guild_id))",
+			"options": ""
+		},
+		{
+			"name": "guild_sso_group_index",
+			"columns": [
+				{"name": "group_name", "type": "text"},
+				{"name": "guild_id", "type": "bigint"}
+			],
+			"primary_key": "((group_name), guild_id)",
+			"options": ""
 		}
 	],
 	"indexes": []

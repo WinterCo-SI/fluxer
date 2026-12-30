@@ -351,6 +351,16 @@ interface SsoConfig {
 	button_label?: string;
 	groups_claim?: string | null;
 	group_role_mappings?: Array<{group: string; role_id: string}>;
+	protocol?: 'oidc' | 'saml';
+	saml_idp_sso_url?: string;
+	saml_idp_certificate?: string;
+	saml_sp_entity_id?: string;
+	saml_email_attribute?: string;
+	saml_name_attribute?: string;
+	saml_username_attribute?: string;
+	saml_groups_attribute?: string;
+	scim_enabled?: boolean;
+	scim_token?: string;
 }
 
 export async function enableSso(

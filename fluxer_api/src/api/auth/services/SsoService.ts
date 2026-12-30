@@ -24,6 +24,13 @@ import {
 	verifyIdToken,
 } from '@app/api/auth/services/OidcClient';
 import {
+	buildSamlAuthorizationUrl,
+	buildSamlServiceProviderMetadata,
+	type SamlProviderConfig,
+	verifySamlResponse,
+} from '@app/api/auth/services/SamlClient';
+import {SsoGroupRepository} from '@app/api/auth/services/SsoGroupRepository';
+import {
 	isLinkedToSsoProvider,
 	SsoIdentityLinkService,
 	ssoIdentityTrait,
@@ -53,7 +60,11 @@ import {
 	type RegistrationUrlClaim,
 } from '@app/api/instance/InstanceConfigRepository';
 import {canJoinSingleCommunity, type SingleCommunityService} from '@app/api/instance/SingleCommunityService';
-import {deriveSsoRedirectUri, isTestSsoProvider} from '@app/api/instance/SsoConfigValidation';
+import {
+	deriveSamlServiceProviderUrls,
+	deriveSsoRedirectUri,
+	isTestSsoProvider,
+} from '@app/api/instance/SsoConfigValidation';
 import type {InviteService} from '@app/api/invite/InviteService';
 import {Logger} from '@app/api/Logger';
 import {profileSubstringBlocklistCache} from '@app/api/middleware/ProfileSubstringBlocklistCache';
@@ -83,6 +94,7 @@ import {randomBase64Url} from '@app/api/utils/SecretHash';
 import {generateRandomUsername} from '@app/api/utils/UsernameGenerator';
 import {deriveUsernameFromDisplayName} from '@app/api/utils/UsernameSuggestionUtils';
 import {AccountIdentityModes, TagStyles} from '@fluxer/constants/src/AccountIdentityConstants';
+import {JoinSourceTypes} from '@fluxer/constants/src/GuildConstants';
 import {SSO_MOBILE_CALLBACK_URI, SSO_MOBILE_STATE_PREFIX} from '@fluxer/constants/src/SsoConstants';
 import {ProfileFieldPrivacyFlags, UserFlags} from '@fluxer/constants/src/UserConstants';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
@@ -106,6 +118,14 @@ interface SsoStatePayload {
 	link?: SsoLinkRequest;
 	registrationUrlCode?: string;
 	createdAt: number;
+	protocol?: 'oidc' | 'saml';
+	samlRequestId?: string;
+	samlAuthorizationUrl?: string;
+}
+
+interface PendingSamlCompletion {
+	state: string;
+	completion: SsoCompletion;
 }
 
 interface SsoLinkRequest {
@@ -148,6 +168,9 @@ interface ResolvedSsoConfig extends InstanceSsoConfig {
 	issuerForVerification: string | null;
 	tokenEndpointAuthMethods: Array<string> | null;
 	discoveryFailed: boolean;
+	samlSpEntityId: string;
+	samlAcsUrl: string;
+	samlMetadataUrl: string;
 }
 
 interface ResolvedSsoClaims {
@@ -160,6 +183,7 @@ interface ResolvedSsoClaims {
 	groupsOverage: boolean;
 }
 
+const SAML_COMPLETION_TTL_SECONDS = seconds('5 minutes');
 const CODE_VERIFIER_BYTE_LENGTH = 32;
 const STATE_BYTE_LENGTH = 16;
 const CLIENT_BINDING_BYTE_LENGTH = 32;
@@ -190,6 +214,10 @@ function buildStateCacheKey(state: string): string {
 
 function buildLinkStateCacheKey(state: string): string {
 	return `sso:link-state:${state}`;
+}
+
+function buildSamlCompletionCacheKey(code: string): string {
+	return `sso:saml-complete:${code}`;
 }
 
 function pendingSsoLinkKey(ticket: string): string {
@@ -428,6 +456,7 @@ function warnAboutMissingIssuer(): void {
 export class SsoService {
 	private static readonly STATE_TTL_SECONDS = seconds('10 minutes');
 	private readonly ssoIdentityRepository = new SsoIdentityRepository();
+	private readonly ssoGroupRepository = new SsoGroupRepository();
 
 	constructor(
 		private readonly apiContext: ApiContext,
@@ -512,6 +541,25 @@ export class SsoService {
 		};
 		const {cache} = this.apiContext.services;
 		const stateKey = link ? buildLinkStateCacheKey(state) : buildStateCacheKey(state);
+		if (config.protocol === 'saml') {
+			statePayload.protocol = 'saml';
+			const {authorizationUrl, requestId} = await buildSamlAuthorizationUrl(
+				this.samlProviderConfig(config),
+				cache,
+				state,
+			);
+			statePayload.samlRequestId = requestId;
+			statePayload.samlAuthorizationUrl = authorizationUrl;
+			await cache.set(stateKey, statePayload, SsoService.STATE_TTL_SECONDS);
+			const redirectUrl = new URL(config.samlMetadataUrl.replace(/\/metadata$/, '/redirect'));
+			redirectUrl.searchParams.set('state', state);
+			return {
+				authorization_url: redirectUrl.toString(),
+				state,
+				redirect_uri: config.redirectUri,
+				client_binding: clientBinding,
+			};
+		}
 		await cache.set(stateKey, statePayload, SsoService.STATE_TTL_SECONDS);
 		const searchParams = new URLSearchParams({
 			response_type: 'code',
@@ -569,6 +617,13 @@ export class SsoService {
 		if (!statePayload || !isClientBindingValid(state, statePayload.clientBindingHash, clientBinding)) {
 			throw InputValidationError.fromCode('state', ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
 		}
+		if (statePayload.protocol === 'saml') {
+			const pending = await cache.getAndDelete<PendingSamlCompletion>(buildSamlCompletionCacheKey(code));
+			if (!pending || pending.state !== state) {
+				throw InputValidationError.fromCode('code', ValidationErrorCodes.INVALID_SSO_AUTHORIZATION_CODE);
+			}
+			return pending.completion;
+		}
 		const tokenResponse = await this.exchangeCode({
 			code,
 			codeVerifier: statePayload.codeVerifier,
@@ -576,6 +631,109 @@ export class SsoService {
 			config,
 		});
 		const claims = await this.resolveClaims(tokenResponse, config, statePayload.nonce);
+		return this.completeLoginWithClaims(claims, config, statePayload, state, {request, requestCache, clientIp});
+	}
+
+	async completeSamlAssertion({
+		samlResponse,
+		relayState,
+		request,
+		requestCache,
+		clientIp,
+	}: {
+		samlResponse: string;
+		relayState: string;
+		request: Request;
+		requestCache: RequestCache;
+		clientIp: string;
+	}): Promise<{code: string; state: string}> {
+		const config = await this.requireReadyConfig();
+		if (config.protocol !== 'saml') {
+			throw new FeatureTemporarilyDisabledError();
+		}
+		const {cache} = this.apiContext.services;
+		const statePayload =
+			(await cache.get<SsoStatePayload>(buildStateCacheKey(relayState))) ??
+			(await cache.get<SsoStatePayload>(buildLinkStateCacheKey(relayState)));
+		if (statePayload?.protocol !== 'saml') {
+			throw InputValidationError.fromCode('RelayState', ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
+		}
+		const identity = await verifySamlResponse(
+			this.samlProviderConfig(config),
+			cache,
+			samlResponse,
+			statePayload.samlRequestId,
+		);
+		const rawEmail = identity.email?.trim().toLowerCase() ?? null;
+		const email = rawEmail && EmailType.safeParse(rawEmail).success ? rawEmail : null;
+		const claims: ResolvedSsoClaims = {
+			email,
+			emailVerified: email !== null && identity.emailVerified,
+			preferredUsername: identity.preferredUsername,
+			name: identity.name,
+			sub: normalizeSsoSubject(identity.nameId),
+			groups: identity.groups,
+			groupsOverage: false,
+		};
+		const completion = await this.completeLoginWithClaims(claims, config, statePayload, relayState, {
+			request,
+			requestCache,
+			clientIp,
+		});
+		const code = randomHexToken(32);
+		await cache.set(
+			buildSamlCompletionCacheKey(code),
+			{state: relayState, completion} satisfies PendingSamlCompletion,
+			SAML_COMPLETION_TTL_SECONDS,
+		);
+		return {code, state: relayState};
+	}
+
+	async getSamlRedirectTarget(state: string): Promise<string> {
+		const {cache} = this.apiContext.services;
+		const statePayload =
+			(await cache.get<SsoStatePayload>(buildStateCacheKey(state))) ??
+			(await cache.get<SsoStatePayload>(buildLinkStateCacheKey(state)));
+		if (statePayload?.protocol !== 'saml' || !statePayload.samlAuthorizationUrl) {
+			throw InputValidationError.fromCode('state', ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
+		}
+		return statePayload.samlAuthorizationUrl;
+	}
+
+	async getSamlMetadata(): Promise<string> {
+		const stored = await this.instanceConfigRepository.getSsoConfig({includeSecret: true});
+		const sp = deriveSamlServiceProviderUrls(
+			this.apiContext.services.config.endpoints.apiPublic,
+			stored.saml.spEntityId,
+		);
+		return buildSamlServiceProviderMetadata({spEntityId: sp.spEntityId, acsUrl: sp.acsUrl});
+	}
+
+	private samlProviderConfig(config: ResolvedSsoConfig): SamlProviderConfig {
+		if (!config.issuer || !config.saml.idpSsoUrl || !config.saml.idpCertificate) {
+			throw new FeatureTemporarilyDisabledError();
+		}
+		return {
+			idpEntityId: config.issuer,
+			idpSsoUrl: config.saml.idpSsoUrl,
+			idpCertificate: config.saml.idpCertificate,
+			spEntityId: config.samlSpEntityId,
+			acsUrl: config.samlAcsUrl,
+			emailAttribute: config.saml.emailAttribute,
+			nameAttribute: config.saml.nameAttribute,
+			usernameAttribute: config.saml.usernameAttribute,
+			groupsAttribute: config.saml.groupsAttribute,
+			groupsClaim: config.groupsClaim,
+		};
+	}
+
+	private async completeLoginWithClaims(
+		claims: ResolvedSsoClaims,
+		config: ResolvedSsoConfig,
+		statePayload: SsoStatePayload,
+		state: string,
+		{request, requestCache, clientIp}: {request: Request; requestCache: RequestCache; clientIp: string},
+	): Promise<SsoCompletion> {
 		const redirectTo = statePayload.redirectTo ?? '';
 		if (statePayload.link) {
 			await this.linkSignedInUser(statePayload.link, claims, config);
@@ -592,7 +750,7 @@ export class SsoService {
 		if (resolved.secondFactorRequired) {
 			return {...(await this.challengeSecondFactor(resolved.user, claims, config)), redirect_to: redirectTo};
 		}
-		const {user} = resolved;
+		const user = await AuthUtility.assertSignInAllowed(this.apiContext, resolved.user);
 		await this.joinCommunityAndSyncRoles(user, claims, config, requestCache);
 		const [token] = await AuthSession.createAuthSession(this.apiContext, {
 			user,
@@ -704,7 +862,169 @@ export class SsoService {
 		if (canJoinSingleCommunity(user)) {
 			await this.singleCommunityService.joinStockCommunity(user.id, requestCache);
 		}
-		await this.syncGroupRoles(user, claims, config, requestCache);
+		const previousGroups = await this.ssoGroupRepository.getEffectiveGroups(user.id);
+		await this.ssoGroupRepository.setClaimGroups(user.id, claims.groups ?? []);
+		const effectiveGroups = await this.ssoGroupRepository.getEffectiveGroups(user.id);
+		await this.syncGroupRoles(user, effectiveGroups, config, requestCache);
+		await this.syncGuildSso(user, effectiveGroups, previousGroups, requestCache);
+	}
+
+	async resolveScimUser({
+		userName,
+		externalId,
+		email,
+		displayName,
+	}: {
+		userName: string;
+		externalId: string | null;
+		email: string | null;
+		displayName: string | null;
+	}): Promise<{user: User; created: boolean}> {
+		const config = await this.getResolvedConfig();
+		if (!config.issuer && !config.authorizationUrl) {
+			throw new FeatureTemporarilyDisabledError();
+		}
+		const normalizedEmail =
+			email && EmailType.safeParse(email.trim().toLowerCase()).success ? email.trim().toLowerCase() : null;
+		const subject = normalizeSsoSubject(userName);
+		const subjects = [userName, ...(externalId ? [externalId] : [])];
+		if (externalId) {
+			const seatMatch = externalId.match(/^seat-group-(\d+)$/);
+			if (seatMatch?.[1]) subjects.push(seatMatch[1]);
+		}
+		let found: User | null = null;
+		for (const candidate of subjects) {
+			const userId = await this.ssoIdentityRepository.findUserId(config.providerId, candidate);
+			if (userId) {
+				found = await this.apiContext.services.users.findUnique(userId);
+				if (found) break;
+			}
+		}
+		if (!found && normalizedEmail) {
+			found = await this.apiContext.services.users.findByEmail(normalizedEmail);
+		}
+		if (!found && !userName.includes('@')) {
+			found = await this.apiContext.services.users.findByUsernameDiscriminator(userName, 0);
+		}
+		if (found) {
+			const linked = await this.bindSsoIdentities(found, subjects, config);
+			return {user: linked, created: false};
+		}
+		const accountIdentity = await this.instanceConfigRepository.getAccountIdentity();
+		const usernameMode = accountIdentity.mode === AccountIdentityModes.USERNAME;
+		const claims: ResolvedSsoClaims = {
+			email: usernameMode ? null : normalizedEmail,
+			emailVerified: normalizedEmail !== null,
+			preferredUsername: userName.includes('@') ? userName.split('@')[0] : userName,
+			name: displayName ?? userName,
+			sub: subject,
+			groups: null,
+			groupsOverage: false,
+		};
+		const user = await this.provisionUserFromClaims(claims, config, {
+			usernameMode,
+			uniqueUsernames: accountIdentity.tagStyle === TagStyles.NONE,
+			pendingApproval: false,
+			registrationUrl: null,
+			autoJoinInviteCode: null,
+		});
+		const linked = await this.bindSsoIdentities(user, subjects, config);
+		return {user: linked, created: true};
+	}
+
+	private async bindSsoIdentities(user: User, subjects: Array<string>, config: ResolvedSsoConfig): Promise<User> {
+		const {users} = this.apiContext.services;
+		const traits = new Set(user.traits);
+		let changed = false;
+		for (const raw of new Set(subjects)) {
+			const sub = normalizeSsoSubject(raw);
+			if (!sub) continue;
+			const existing = await this.ssoIdentityRepository.findIdentity(config.providerId, sub);
+			if (existing && existing.user_id !== user.id) {
+				const owner = await users.findUnique(existing.user_id);
+				if (owner && (owner.flags & UserFlags.DELETED) === 0n) continue;
+				await this.ssoIdentityRepository.releaseIdentity(config.providerId, sub);
+			}
+			if (!existing || existing.user_id !== user.id) {
+				await this.claimSsoIdentity(user.id, sub, config);
+			}
+			for (const trait of ssoIdentityTraits(config.providerId, sub)) {
+				if (!traits.has(trait)) {
+					traits.add(trait);
+					changed = true;
+				}
+			}
+		}
+		if (!changed) return user;
+		return users.patchUpsert(user.id, {traits}, user.toRow());
+	}
+
+	async syncStoredGroupsForUser(
+		userId: UserID,
+		requestCache: RequestCache,
+		previousGroups: Set<string> = new Set(),
+	): Promise<void> {
+		const user = await this.apiContext.services.users.findUnique(userId);
+		if (!user || isSignInRefused(user)) return;
+		const config = await this.getResolvedConfig();
+		const effectiveGroups = await this.ssoGroupRepository.getEffectiveGroups(userId);
+		await this.syncGroupRoles(user, effectiveGroups, config, requestCache);
+		await this.syncGuildSso(user, effectiveGroups, previousGroups, requestCache);
+	}
+
+	private async syncGuildSso(
+		user: User,
+		groups: Set<string>,
+		previousGroups: Set<string>,
+		requestCache: RequestCache,
+	): Promise<void> {
+		const lookupGroups = new Set([...groups, ...previousGroups]);
+		if (lookupGroups.size === 0) return;
+		const guildIds = await this.ssoGroupRepository.findGuildIdsForGroups(lookupGroups);
+		for (const guildId of guildIds) {
+			const config = await this.ssoGroupRepository.getGuildConfig(guildId);
+			const autoJoin =
+				config.autoJoinGroups.some((group) => groups.has(group)) &&
+				!(await this.guildRepository.getMember(guildId, user.id));
+			if (autoJoin) {
+				try {
+					await this.guildMemberService.addUserToGuild({
+						userId: user.id,
+						guildId,
+						sendJoinMessage: true,
+						joinSourceType: JoinSourceTypes.ADMIN_FORCE_ADD,
+						requestCache,
+					});
+				} catch (error) {
+					getLogger().warn(
+						{error, user_id: user.id.toString(), guild_id: guildId.toString()},
+						'Failed to auto-join guild from SSO group',
+					);
+				}
+			}
+			if (config.roleMappings.length === 0) continue;
+			const member = await this.guildRepository.getMember(guildId, user.id);
+			if (!member) continue;
+			const managedRoleIds = new Set(config.roleMappings.map(({roleId}) => createRoleID(BigInt(roleId))));
+			const grantedRoleIds = new Set(
+				config.roleMappings.filter(({group}) => groups.has(group)).map(({roleId}) => createRoleID(BigInt(roleId))),
+			);
+			try {
+				await this.guildMemberService.systemSyncManagedRoles({
+					targetId: user.id,
+					guildId,
+					managedRoleIds,
+					grantedRoleIds,
+					recordAudit: true,
+					requestCache,
+				});
+			} catch (error) {
+				getLogger().error(
+					{error, user_id: user.id.toString(), guild_id: guildId.toString()},
+					'Failed to sync guild roles from SSO groups',
+				);
+			}
+		}
 	}
 
 	private async resolveUserFromClaims(
@@ -793,22 +1113,14 @@ export class SsoService {
 
 	private async syncGroupRoles(
 		user: User,
-		{groups, groupsOverage}: ResolvedSsoClaims,
+		groups: Set<string>,
 		config: ResolvedSsoConfig,
 		requestCache: RequestCache,
 	): Promise<void> {
 		if (config.groupRoleMappings.length === 0) return;
 		const guildId = await this.singleCommunityService.getStockCommunityId();
 		if (guildId === null) return;
-		if (groups === null) {
-			getLogger().warn(
-				{user_id: user.id.toString(), groups_overage: groupsOverage},
-				groupsOverage
-					? 'SSO provider left out the groups claim because the user is in too many groups; removing mapped roles. In Entra, limit the token to the groups you map'
-					: 'SSO provider sent no groups claim; removing mapped roles',
-			);
-		}
-		const memberOf = new Set(groups ?? []);
+		const memberOf = groups;
 		try {
 			await this.guildMemberService.systemSyncManagedRoles({
 				targetId: user.id,
@@ -1212,6 +1524,7 @@ export class SsoService {
 		const {config} = this.apiContext.services;
 		const stored = await this.instanceConfigRepository.getSsoConfig({includeSecret: true});
 		const isTestProvider = isTestSsoProvider(stored, config.dev.testModeEnabled);
+		const samlSp = deriveSamlServiceProviderUrls(config.endpoints.apiPublic, stored.saml.spEntityId);
 		const resolved: ResolvedSsoConfig = {
 			...stored,
 			redirectUri: deriveSsoRedirectUri(config.endpoints.webApp),
@@ -1222,8 +1535,15 @@ export class SsoService {
 			issuerForVerification: stored.issuer,
 			tokenEndpointAuthMethods: null,
 			discoveryFailed: false,
+			samlSpEntityId: samlSp.spEntityId,
+			samlAcsUrl: samlSp.acsUrl,
+			samlMetadataUrl: samlSp.metadataUrl,
 		};
 		if (!stored.enabled) {
+			return resolved;
+		}
+		if (stored.protocol === 'saml') {
+			resolved.ready = Boolean(stored.issuer && stored.saml.idpSsoUrl && stored.saml.idpCertificate);
 			return resolved;
 		}
 		if (!isTestProvider && !stored.issuer) {

@@ -39,6 +39,15 @@ pub(super) fn build_sso_update(
     let get = |key: &str| Some(form.clean(key));
     let new_secret = form.clean("sso_client_secret");
     let clear_secret = flag("sso_clear_client_secret");
+    let new_scim_token = form.clean("sso_scim_token");
+    let clear_scim_token = flag("sso_clear_scim_token");
+    let scim_token = if new_scim_token.is_some() {
+        Some(new_scim_token)
+    } else if clear_scim_token {
+        Some(None)
+    } else {
+        None
+    };
     let allowed = form.list_values_any(&["sso_allowed_domains[]", SSO_ALLOWED_DOMAINS_FIELD]);
     let client_secret = if new_secret.is_some() {
         Some(new_secret)
@@ -49,6 +58,16 @@ pub(super) fn build_sso_update(
     };
     Ok(InstanceConfigUpdateRequest {
         sso: Some(SsoConfigUpdateRequest {
+            protocol: form.clean("sso_protocol"),
+            saml_idp_sso_url: get("sso_saml_idp_sso_url"),
+            saml_idp_certificate: get("sso_saml_idp_certificate"),
+            saml_sp_entity_id: get("sso_saml_sp_entity_id"),
+            saml_email_attribute: get("sso_saml_email_attribute"),
+            saml_name_attribute: get("sso_saml_name_attribute"),
+            saml_username_attribute: get("sso_saml_username_attribute"),
+            saml_groups_attribute: get("sso_saml_groups_attribute"),
+            scim_enabled: Some(flag("sso_scim_enabled")),
+            scim_token,
             enabled: Some(flag("sso_enabled")),
             enforced: Some(flag("sso_enforced")),
             auto_provision: Some(flag("sso_auto_provision")),

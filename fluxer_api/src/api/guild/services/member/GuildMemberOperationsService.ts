@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {SsoGroupRepository} from '@app/api/auth/services/SsoGroupRepository';
 import {
 	type ChannelID,
 	createChannelID,
@@ -171,6 +172,8 @@ function joinSourceName(type: JoinSourceType): JoinSource {
 			return 'other';
 	}
 }
+
+const ssoGroupRepository = new SsoGroupRepository();
 
 export class GuildMemberOperationsService {
 	constructor(
@@ -523,6 +526,15 @@ export class GuildMemberOperationsService {
 		assertMutableUserId(userId);
 		const user = await this.userRepository.findUnique(userId);
 		if (!user) throw new UnknownGuildError();
+		if (joinSourceType !== JoinSourceTypes.ADMIN_FORCE_ADD && joinSourceType !== JoinSourceTypes.BOT_INVITE) {
+			const ssoConfig = await ssoGroupRepository.getGuildConfig(guildId);
+			if (ssoConfig.joinRequiredGroups.length > 0) {
+				const groups = await ssoGroupRepository.getEffectiveGroups(userId);
+				if (!ssoConfig.joinRequiredGroups.some((group) => groups.has(group))) {
+					throw new MissingPermissionsError();
+				}
+			}
+		}
 		if (guild.nsfw && !canUserAccessNsfwContent(user)) throw new GuildVisitAgeRestrictedError();
 		if (!skipAccountLimitCheck) {
 			assertAccountNotLimited(user);

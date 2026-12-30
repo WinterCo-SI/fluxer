@@ -588,6 +588,32 @@ pub struct AppLegalConfigResponse {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SsoConfigResponse {
     #[serde(default)]
+    pub protocol: String,
+    #[serde(default)]
+    pub saml_idp_sso_url: Option<String>,
+    #[serde(default)]
+    pub saml_idp_certificate: Option<String>,
+    #[serde(default)]
+    pub saml_sp_entity_id: String,
+    #[serde(default)]
+    pub saml_sp_acs_url: String,
+    #[serde(default)]
+    pub saml_sp_metadata_url: String,
+    #[serde(default)]
+    pub saml_email_attribute: Option<String>,
+    #[serde(default)]
+    pub saml_name_attribute: Option<String>,
+    #[serde(default)]
+    pub saml_username_attribute: Option<String>,
+    #[serde(default)]
+    pub saml_groups_attribute: Option<String>,
+    #[serde(default)]
+    pub scim_enabled: bool,
+    #[serde(default)]
+    pub scim_token_set: bool,
+    #[serde(default)]
+    pub scim_base_url: String,
+    #[serde(default)]
     pub enabled: bool,
     #[serde(default)]
     pub enforced: bool,
@@ -1514,6 +1540,26 @@ pub struct InstanceRegistrationConfigUpdateRequest {
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SsoConfigUpdateRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_idp_sso_url: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_idp_certificate: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_sp_entity_id: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_email_attribute: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_name_attribute: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_username_attribute: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saml_groups_attribute: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scim_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scim_token: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]

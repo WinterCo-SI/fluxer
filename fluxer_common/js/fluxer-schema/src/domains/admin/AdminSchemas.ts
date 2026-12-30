@@ -647,7 +647,36 @@ const SsoSessionLifetimeDaysSchema = z
 		'Days before a single sign-on session ends, counted as the lifetime mode says, and unused when it is never',
 	);
 
+const SsoProtocolSchema = z
+	.enum(['oidc', 'saml'])
+	.describe('Which protocol people use to sign in: OpenID Connect or SAML 2.0 with the provider as the IdP');
+
+const SamlAttributeNameSchema = z
+	.string()
+	.trim()
+	.max(512)
+	.describe('Name of the SAML attribute that carries this value, or empty for the default');
+
+const ScimTokenSchema = z
+	.string()
+	.min(32)
+	.max(256)
+	.describe('Bearer token the provider sends to the SCIM endpoint. It is stored hashed and never shown again');
+
 const SsoConfigResponse = z.object({
+	protocol: SsoProtocolSchema,
+	saml_idp_sso_url: z.string().nullable().describe('SAML IdP single sign-on URL (HTTP-Redirect binding)'),
+	saml_idp_certificate: z.string().nullable().describe('PEM certificate that verifies the IdP signatures'),
+	saml_sp_entity_id: z.string().describe('Entity ID Fluxer uses as the SAML service provider'),
+	saml_sp_acs_url: z.string().describe('Assertion consumer service URL to register with the SAML IdP'),
+	saml_sp_metadata_url: z.string().describe('URL of the Fluxer SAML service provider metadata'),
+	saml_email_attribute: z.string().nullable(),
+	saml_name_attribute: z.string().nullable(),
+	saml_username_attribute: z.string().nullable(),
+	saml_groups_attribute: z.string().nullable(),
+	scim_enabled: z.boolean().describe('Whether the provider can provision accounts and groups over SCIM'),
+	scim_token_set: z.boolean(),
+	scim_base_url: z.string().describe('SCIM 2.0 base URL to register with the provider'),
 	enabled: z.boolean(),
 	enforced: z.boolean(),
 	display_name: z.string().nullable(),
@@ -1342,6 +1371,16 @@ export const InstanceConfigUpdateRequest = z.object({
 				.describe(
 					"On username instances, each SSO sign-in sets the username from the provider and people can't change it in Fluxer",
 				),
+			protocol: SsoProtocolSchema.optional(),
+			saml_idp_sso_url: z.string().nullish().describe('SAML IdP single sign-on URL, or empty to clear it'),
+			saml_idp_certificate: z.string().max(16384).nullish().describe('PEM certificate of the SAML IdP'),
+			saml_sp_entity_id: z.string().max(1024).nullish().describe('Entity ID of Fluxer as service provider'),
+			saml_email_attribute: SamlAttributeNameSchema.nullish(),
+			saml_name_attribute: SamlAttributeNameSchema.nullish(),
+			saml_username_attribute: SamlAttributeNameSchema.nullish(),
+			saml_groups_attribute: SamlAttributeNameSchema.nullish(),
+			scim_enabled: z.boolean().optional(),
+			scim_token: ScimTokenSchema.nullish(),
 			groups_claim: SsoGroupsClaimSchema.nullish(),
 			group_role_mappings: SsoGroupRoleMappingsSchema.optional(),
 			session_lifetime_mode: SsoSessionLifetimeModeSchema.optional(),

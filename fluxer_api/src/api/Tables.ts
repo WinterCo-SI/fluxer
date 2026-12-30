@@ -324,6 +324,26 @@ import {
 	type SavedMessageItemRow,
 	type SavedMessageSnapshotRow,
 } from '@app/api/database/types/SavedMessageItemTypes';
+import {
+	GUILD_SSO_CONFIG_COLUMNS,
+	GUILD_SSO_GROUP_INDEX_COLUMNS,
+	type GuildSsoConfigRow,
+	type GuildSsoGroupIndexRow,
+	SCIM_GROUP_BY_DISPLAY_NAME_COLUMNS,
+	SCIM_GROUP_BY_EXTERNAL_ID_COLUMNS,
+	SCIM_GROUP_COLUMNS,
+	SCIM_USER_BY_EXTERNAL_ID_COLUMNS,
+	SCIM_USER_BY_USER_NAME_COLUMNS,
+	SCIM_USER_COLUMNS,
+	type ScimGroupByExternalIdRow,
+	type ScimGroupIndexRow,
+	type ScimGroupRow,
+	type ScimUserByExternalIdRow,
+	type ScimUserIndexRow,
+	type ScimUserRow,
+	SSO_USER_GROUPS_COLUMNS,
+	type SsoUserGroupsRow,
+} from '@app/api/database/types/SsoTypes';
 import {STAGE_INSTANCE_COLUMNS, type StageInstanceRow} from '@app/api/database/types/StageTypes';
 import {
 	ACTIVE_THREADS_BY_GUILD_COLUMNS,
@@ -1895,4 +1915,60 @@ export const VoiceQosEventsByScope = defineTable<
 	primaryKey: ['scope_id', 'day', 'at', 'server_id', 'seq'],
 	partitionKey: ['scope_id', 'day'],
 	defaultTtlSeconds: seconds('30 days'),
+});
+export const SsoUserGroups = defineTable<SsoUserGroupsRow, 'user_id'>({
+	name: 'sso_user_groups',
+	columns: SSO_USER_GROUPS_COLUMNS,
+	primaryKey: ['user_id'],
+});
+export const ScimUsers = defineTable<ScimUserRow, 'partition' | 'id', 'partition'>({
+	name: 'scim_users',
+	columns: SCIM_USER_COLUMNS,
+	primaryKey: ['partition', 'id'],
+	partitionKey: ['partition'],
+});
+export const ScimUsersByUserName = defineTable<ScimUserIndexRow, 'user_name_lower' | 'id', 'user_name_lower'>({
+	name: 'scim_users_by_user_name',
+	columns: SCIM_USER_BY_USER_NAME_COLUMNS,
+	primaryKey: ['user_name_lower', 'id'],
+	partitionKey: ['user_name_lower'],
+});
+export const ScimUsersByExternalId = defineTable<ScimUserByExternalIdRow, 'external_id' | 'id', 'external_id'>({
+	name: 'scim_users_by_external_id',
+	columns: SCIM_USER_BY_EXTERNAL_ID_COLUMNS,
+	primaryKey: ['external_id', 'id'],
+	partitionKey: ['external_id'],
+});
+export const ScimGroups = defineTable<ScimGroupRow, 'partition' | 'id', 'partition'>({
+	name: 'scim_groups',
+	columns: SCIM_GROUP_COLUMNS,
+	primaryKey: ['partition', 'id'],
+	partitionKey: ['partition'],
+});
+export const ScimGroupsByDisplayName = defineTable<
+	ScimGroupIndexRow,
+	'display_name_lower' | 'id',
+	'display_name_lower'
+>({
+	name: 'scim_groups_by_display_name',
+	columns: SCIM_GROUP_BY_DISPLAY_NAME_COLUMNS,
+	primaryKey: ['display_name_lower', 'id'],
+	partitionKey: ['display_name_lower'],
+});
+export const ScimGroupsByExternalId = defineTable<ScimGroupByExternalIdRow, 'external_id' | 'id', 'external_id'>({
+	name: 'scim_groups_by_external_id',
+	columns: SCIM_GROUP_BY_EXTERNAL_ID_COLUMNS,
+	primaryKey: ['external_id', 'id'],
+	partitionKey: ['external_id'],
+});
+export const GuildSsoConfigs = defineTable<GuildSsoConfigRow, 'guild_id'>({
+	name: 'guild_sso_configs',
+	columns: GUILD_SSO_CONFIG_COLUMNS,
+	primaryKey: ['guild_id'],
+});
+export const GuildSsoGroupIndex = defineTable<GuildSsoGroupIndexRow, 'group_name' | 'guild_id', 'group_name'>({
+	name: 'guild_sso_group_index',
+	columns: GUILD_SSO_GROUP_INDEX_COLUMNS,
+	primaryKey: ['group_name', 'guild_id'],
+	partitionKey: ['group_name'],
 });

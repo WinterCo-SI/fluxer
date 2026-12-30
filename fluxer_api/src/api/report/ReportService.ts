@@ -1481,7 +1481,9 @@ export class ReportService {
 				channel_id: channelId,
 				author_id: identity.userId,
 				webhook_id: identity.webhookId,
-				author_username: author ? author.username : (identity.webhookName ?? DELETED_USER_USERNAME),
+				author_username: author
+					? (message.webhookName ?? author.username)
+					: (identity.webhookName ?? DELETED_USER_USERNAME),
 				author_discriminator: author ? author.discriminator : 0,
 				author_avatar_hash: author ? author.avatarHash || null : identity.webhookAvatarHash,
 				content: message.content || null,

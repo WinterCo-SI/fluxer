@@ -1654,6 +1654,74 @@ export interface InstanceSsoConfig extends InstanceSsoFlags {
 	groupRoleMappings: Array<SsoGroupRoleMapping>;
 	sessionLifetimeMode: SsoSessionLifetimeMode;
 	sessionLifetimeDays: number;
+	protocol: SsoProtocol;
+	saml: SsoSamlConfig;
+	scimEnabled: boolean;
+	scimTokenSet: boolean;
+	scimTokenHash?: string | null;
+	scimToken?: string | null;
+}
+
+export type SsoProtocol = 'oidc' | 'saml';
+
+export interface SsoSamlConfig {
+	idpSsoUrl: string | null;
+	idpCertificate: string | null;
+	spEntityId: string | null;
+	emailAttribute: string | null;
+	nameAttribute: string | null;
+	usernameAttribute: string | null;
+	groupsAttribute: string | null;
+}
+
+export const EMPTY_SSO_SAML_CONFIG: SsoSamlConfig = {
+	idpSsoUrl: null,
+	idpCertificate: null,
+	spEntityId: null,
+	emailAttribute: null,
+	nameAttribute: null,
+	usernameAttribute: null,
+	groupsAttribute: null,
+};
+
+function parseStoredSsoSamlConfig(raw: string | undefined): SsoSamlConfig {
+	if (!raw) return EMPTY_SSO_SAML_CONFIG;
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		Logger.warn('Ignoring unreadable stored SAML config');
+		return EMPTY_SSO_SAML_CONFIG;
+	}
+	if (typeof value !== 'object' || value === null) return EMPTY_SSO_SAML_CONFIG;
+	const record = value as Record<string, unknown>;
+	const read = (key: string): string | null =>
+		typeof record[key] === 'string' && record[key].trim().length > 0 ? record[key].trim() : null;
+	return {
+		idpSsoUrl: read('idp_sso_url'),
+		idpCertificate: read('idp_certificate'),
+		spEntityId: read('sp_entity_id'),
+		emailAttribute: read('email_attribute'),
+		nameAttribute: read('name_attribute'),
+		usernameAttribute: read('username_attribute'),
+		groupsAttribute: read('groups_attribute'),
+	};
+}
+
+function formatSsoSamlConfig(value: SsoSamlConfig): string {
+	return JSON.stringify({
+		idp_sso_url: value.idpSsoUrl,
+		idp_certificate: value.idpCertificate,
+		sp_entity_id: value.spEntityId,
+		email_attribute: value.emailAttribute,
+		name_attribute: value.nameAttribute,
+		username_attribute: value.usernameAttribute,
+		groups_attribute: value.groupsAttribute,
+	});
+}
+
+export function hashScimToken(token: string): string {
+	return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 type SsoSessionLifetimeMode = 'inactivity' | 'fixed' | 'never';
@@ -1826,8 +1894,14 @@ function readStoredSsoConfig(
 	const allowedDomains = parseStoredSsoAllowedEmailDomains(configs.get('sso_allowed_domains'));
 	const clientSecret = read('sso_client_secret');
 	const sessionLifetime = readStoredSsoSessionLifetime(configs);
+	const scimTokenHash = read('sso_scim_token_hash');
 	return {
 		...flags,
+		protocol: read('sso_protocol') === 'saml' ? 'saml' : 'oidc',
+		saml: parseStoredSsoSamlConfig(configs.get('sso_saml_config')),
+		scimEnabled: configs.get('sso_scim_enabled') === 'true',
+		scimTokenSet: Boolean(scimTokenHash),
+		scimTokenHash: options?.includeSecret ? scimTokenHash : undefined,
 		displayName: read('sso_display_name'),
 		buttonLabel: read('sso_button_label'),
 		issuer: read('sso_issuer'),
@@ -3877,7 +3951,20 @@ export class InstanceConfigRepository {
 			),
 			ssoRow('sso_session_lifetime_mode', config.sessionLifetimeMode, current.sessionLifetimeMode, String),
 			ssoRow('sso_session_lifetime_days', config.sessionLifetimeDays, current.sessionLifetimeDays, String),
+			ssoRow('sso_protocol', config.protocol, current.protocol, String),
+			ssoRow('sso_saml_config', config.saml, current.saml, formatSsoSamlConfig),
+			ssoRow('sso_scim_enabled', config.scimEnabled, current.scimEnabled, formatSsoBoolean),
 		];
+		if (config.scimToken !== undefined) {
+			rows.push(
+				ssoRow(
+					'sso_scim_token_hash',
+					config.scimToken === null ? null : hashScimToken(config.scimToken),
+					current.scimTokenHash ?? null,
+					formatSsoString,
+				),
+			);
+		}
 		if (config.clientSecret !== undefined) {
 			rows.push(ssoRow('sso_client_secret', config.clientSecret, current.clientSecret ?? null, formatSsoString));
 		}

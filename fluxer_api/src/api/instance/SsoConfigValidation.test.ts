@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {readFileSync} from 'node:fs';
 import {
 	isTestSsoProvider,
 	normalizeAndValidateSsoConfig,
@@ -9,7 +10,9 @@ import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import {InputValidationError} from '@fluxer/errors/src/domains/core/InputValidationError';
 import {describe, expect, it} from 'vitest';
 
-function ssoConfig(overrides: {authorizationUrl?: string | null; tokenUrl?: string | null} = {}) {
+function ssoConfig(
+	overrides: {issuer?: string | null; authorizationUrl?: string | null; tokenUrl?: string | null} = {},
+) {
 	return {
 		enabled: true,
 		enforced: false,
@@ -56,6 +59,51 @@ describe('normalizeAndValidateSsoConfig placeholder endpoints', () => {
 		await expect(
 			normalizeAndValidateSsoConfig(ssoConfig({authorizationUrl: null}), {testModeEnabled: false}),
 		).rejects.toBeInstanceOf(InputValidationError);
+	});
+});
+
+describe('normalizeAndValidateSsoConfig SAML', () => {
+	const certificate = readFileSync(new URL('../auth/tests/fixtures/saml_test_cert.pem', import.meta.url), 'utf8');
+
+	function samlConfig(saml: Record<string, unknown>) {
+		return {
+			...ssoConfig({
+				issuer: 'https://idp.example.com',
+				authorizationUrl: null,
+				tokenUrl: null,
+			}),
+			clientId: null,
+			protocol: 'saml' as const,
+			saml: {
+				idpSsoUrl: 'https://example.com/saml/sso',
+				idpCertificate: certificate,
+				spEntityId: null,
+				emailAttribute: null,
+				nameAttribute: null,
+				usernameAttribute: null,
+				groupsAttribute: null,
+				...saml,
+			},
+		};
+	}
+
+	it('accepts a SAML configuration with an IdP URL and certificate', async () => {
+		const result = await normalizeAndValidateSsoConfig(samlConfig({}), {testModeEnabled: false});
+		expect(result.ready).toBe(true);
+		expect(result.protocol).toBe('saml');
+	});
+
+	it('rejects an unreadable certificate', async () => {
+		await expect(
+			normalizeAndValidateSsoConfig(samlConfig({idpCertificate: 'not a certificate'}), {testModeEnabled: false}),
+		).rejects.toBeInstanceOf(InputValidationError);
+	});
+
+	it('is not ready without the IdP URL or certificate', async () => {
+		const result = await normalizeAndValidateSsoConfig(samlConfig({idpSsoUrl: null, idpCertificate: null}), {
+			testModeEnabled: false,
+		});
+		expect(result.ready).toBe(false);
 	});
 });
 

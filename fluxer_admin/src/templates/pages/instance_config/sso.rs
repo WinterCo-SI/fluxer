@@ -40,11 +40,17 @@ pub(super) fn sso_config_section(
     } else {
         "No secret set yet."
     };
+    let protocol = if sso.protocol == "saml" { "saml" } else { "oidc" };
+    let scim_token_caption = if sso.scim_token_set {
+        "A token is set. Check to clear, or enter a new value to rotate."
+    } else {
+        "No token set yet."
+    };
     section_card_with_description(
         "Single Sign-On (SSO)",
-        "Configure OIDC-style SSO for the admin and client apps. When enabled, \
+        "Configure OpenID Connect or SAML 2.0 SSO for the admin and client apps. When enabled, \
          users can sign in through your SSO provider. Require SSO to block local \
-         password registration and login.",
+         password registration and login. The provider can also provision accounts and groups over SCIM.",
         html! {
             form method="post" action={(base) "/instance-config?action=update_sso"} {
                 (config_form.fields())
@@ -100,8 +106,17 @@ pub(super) fn sso_config_section(
                         }
                     }
                     div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-                        (form_field_group("Issuer", "sso_issuer", true, None,
-                            Some("The issuer URL of your sign-in provider. For Microsoft Entra, use https://login.microsoftonline.com/<tenant>/v2.0, not /common."),
+                        (select_input("sso_protocol", "Protocol", &[
+                            ("oidc", "OpenID Connect"),
+                            ("saml", "SAML 2.0"),
+                        ], protocol))
+                        p class="text-xs text-neutral-500 self-end" {
+                            "OIDC uses the Issuer, Authorization URL, Token URL, Client ID and Secret. SAML 2.0 uses the Issuer as the IdP Entity ID, the IdP SSO URL and the IdP certificate below."
+                        }
+                    }
+                    div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                        (form_field_group("Issuer / IdP Entity ID", "sso_issuer", true, None,
+                            Some("For OIDC, the issuer URL of your sign-in provider. For SAML, the Entity ID of the identity provider. For Microsoft Entra, use https://login.microsoftonline.com/<tenant>/v2.0, not /common."),
                             html! {
                                 input type="text" id="sso_issuer" name="sso_issuer"
                                     value=(sso.issuer.as_deref().unwrap_or(""))
@@ -161,6 +176,40 @@ pub(super) fn sso_config_section(
                             }
                         }
                     }
+                    div class="space-y-4" {
+                        h3 class="text-sm font-semibold" { "SAML 2.0" }
+                        div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                            (text_input("sso_saml_idp_sso_url", "IdP SSO URL", sso.saml_idp_sso_url.as_deref().unwrap_or(""), "https://idp.example.com/saml/sso"))
+                            (text_input("sso_saml_sp_entity_id", "SP Entity ID", sso.saml_sp_entity_id.as_str(), "https://api.example.com/auth/sso/saml/metadata"))
+                        }
+                        div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                            (form_field_group("SP ACS URL", "sso_saml_sp_acs_url", false, None, None, html! {
+                                input type="url" id="sso_saml_sp_acs_url" name="sso_saml_sp_acs_url"
+                                    value=(sso.saml_sp_acs_url.as_str()) disabled class=(FORM_INPUT_CLASS);
+                            }))
+                            (form_field_group("SP Metadata URL", "sso_saml_sp_metadata_url", false, None, None, html! {
+                                input type="url" id="sso_saml_sp_metadata_url" name="sso_saml_sp_metadata_url"
+                                    value=(sso.saml_sp_metadata_url.as_str()) disabled class=(FORM_INPUT_CLASS);
+                            }))
+                        }
+                        (textarea_input(
+                            "sso_saml_idp_certificate",
+                            "IdP Certificate (PEM)",
+                            "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+                            sso.saml_idp_certificate.as_deref().unwrap_or(""),
+                            4,
+                            false,
+                        ))
+                        div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                            (text_input("sso_saml_email_attribute", "Email Attribute", sso.saml_email_attribute.as_deref().unwrap_or(""), "email"))
+                            (text_input("sso_saml_name_attribute", "Name Attribute", sso.saml_name_attribute.as_deref().unwrap_or(""), "name"))
+                            (text_input("sso_saml_username_attribute", "Username Attribute", sso.saml_username_attribute.as_deref().unwrap_or(""), "username"))
+                            (text_input("sso_saml_groups_attribute", "Groups Attribute", sso.saml_groups_attribute.as_deref().unwrap_or(""), "roles"))
+                        }
+                        p class="text-xs text-neutral-500" {
+                            "Leave attribute names empty to try the common SAML names. The NameID is the stable subject. The groups attribute falls back to the Groups Claim below."
+                        }
+                    }
                     div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
                         (text_input("sso_scope", "Scope", sso.scope.as_deref().unwrap_or(""), "openid email profile"))
                         (form_field_group("Redirect URI", "sso_redirect_uri", false, None,
@@ -171,6 +220,40 @@ pub(super) fn sso_config_section(
                                     disabled class=(FORM_INPUT_CLASS);
                             },
                         ))
+                    }
+                    div class="space-y-4" {
+                        h3 class="text-sm font-semibold" { "SCIM Provisioning" }
+                        (Checkbox {
+                            name: "sso_scim_enabled",
+                            value: "true",
+                            label: "Allow the provider to provision users and groups over SCIM",
+                            checked: sso.scim_enabled,
+                            enabled: true,
+                        }.render())
+                        div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+                            div class="space-y-2" {
+                                (form_field_group("SCIM Bearer Token", "sso_scim_token", false, None, None, html! {
+                                    input type="password" id="sso_scim_token" name="sso_scim_token"
+                                        placeholder="Leave blank to keep existing"
+                                        class=(FORM_INPUT_CLASS);
+                                }))
+                                (Checkbox {
+                                    name: "sso_clear_scim_token",
+                                    value: "true",
+                                    label: "Clear token",
+                                    checked: false,
+                                    enabled: true,
+                                }.render())
+                                p class="text-xs text-neutral-500" { (scim_token_caption) }
+                            }
+                            (form_field_group("SCIM Base URL", "sso_scim_base_url", false, None,
+                                Some("Register this base URL and the bearer token with your provider."),
+                                html! {
+                                    input type="url" id="sso_scim_base_url" name="sso_scim_base_url"
+                                        value=(sso.scim_base_url.as_str()) disabled class=(FORM_INPUT_CLASS);
+                                },
+                            ))
+                        }
                     }
                     (allowed_domains_input(
                         SSO_ALLOWED_DOMAINS_FIELD,
