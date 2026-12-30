@@ -574,6 +574,7 @@ export const ErrorCodeToI18nKey = {
 	[ValidationErrorCodes.BOT_DISCRIMINATOR_CANNOT_BE_CHANGED]: 'bots.bot_discriminator_cannot_be_changed',
 	[ValidationErrorCodes.BOT_SEARCH_SCOPE_UNAVAILABLE]: 'bots.search_scope_unavailable',
 	[ValidationErrorCodes.MESSAGE_USERNAME_REQUIRES_BOT]: 'bots.message_username_requires_bot',
+	[ValidationErrorCodes.MESSAGE_AVATAR_URL_REQUIRES_BOT]: 'bots.message_avatar_url_requires_bot',
 	[ValidationErrorCodes.USER_MUST_BE_A_BOT_TO_BE_MARKED_AS_A_SYSTEM_USER]:
 		'admin_and_system.user_must_be_bot_for_system_user',
 	[ValidationErrorCodes.USER_IS_NOT_BANNED]: 'moderation_and_reports.user_is_not_banned',

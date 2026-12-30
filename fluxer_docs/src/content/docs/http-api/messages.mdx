@@ -991,6 +991,7 @@ A message needs text, an embed, an attachment, a meme, a sticker or a poll. Text
 | poll? | ?[poll create](/http-api/polls/#poll-create-object) object | A [poll](/http-api/polls/), which needs `SEND_POLLS` in a guild |
 | tts? | boolean | Whether to use text-to-speech, which needs `SEND_TTS_MESSAGES` |
 | username? | ?string | A display name for this message's author (1-80 characters). Only bot accounts can set it; it overrides the author username in the response like a webhook name |
+| avatar_url? | ?string | An `http` or `https` avatar for this message's author. Only bot accounts can set it; Fluxer stores a copy and shows it as the author avatar, and skips it when the image can't be fetched |
 
 <sup>1</sup> Fluxer remembers a nonce for 5 minutes, and sending it again in the same channel returns the first message. Reuse the nonce when you retry a send. Reusing it in a different channel within that time returns 404 `UNKNOWN_MESSAGE`
 

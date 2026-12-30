@@ -1736,11 +1736,14 @@ impl<T: Transport> MessagesShard<T> {
                 .get(&author_id)
                 .cloned()
                 .unwrap_or_else(|| deleted_user(author_id, &options.instance_name));
-            if message.webhook_id.is_none()
-                && let Some(username) = &message.webhook_name
-            {
-                author.username = username.clone();
-                author.global_name = None;
+            if message.webhook_id.is_none() {
+                if let Some(username) = &message.webhook_name {
+                    author.username = username.clone();
+                    author.global_name = None;
+                }
+                if let Some(avatar) = &message.webhook_avatar_hash {
+                    author.avatar = Some(avatar.clone());
+                }
             }
             return author;
         }
@@ -4654,12 +4657,21 @@ mod tests {
     }
 
     fn author_message(author_id: i64, webhook_name: Option<&str>) -> Message {
+        author_message_with_avatar(author_id, webhook_name, None)
+    }
+
+    fn author_message_with_avatar(
+        author_id: i64,
+        webhook_name: Option<&str>,
+        webhook_avatar_hash: Option<&str>,
+    ) -> Message {
         serde_json::from_value(json!({
             "message_id": "1449544529132171273",
             "channel_id": "1431572375251247158",
             "bucket": 399,
             "author_id": author_id.to_string(),
             "webhook_name": webhook_name,
+            "webhook_avatar_hash": webhook_avatar_hash,
             "type": 0,
             "version": 0,
             "content": "hi"
@@ -4693,6 +4705,14 @@ mod tests {
         let unchanged = shard.resolve_author(&author_message(author_id, None), &options, &context);
         assert_eq!("AccountName", unchanged.username);
         assert_eq!(Some("Account Global".to_owned()), unchanged.global_name);
+
+        let with_avatar = shard.resolve_author(
+            &author_message_with_avatar(author_id, Some("Per Message"), Some("per-message-avatar")),
+            &options,
+            &context,
+        );
+        assert_eq!(Some("per-message-avatar".to_owned()), with_avatar.avatar);
+        assert_eq!("Per Message", with_avatar.username);
     }
 
     #[test]
