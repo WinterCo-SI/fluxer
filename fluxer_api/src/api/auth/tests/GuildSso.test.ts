@@ -66,7 +66,18 @@ describe('Guild SSO group configuration', () => {
 		await harness?.shutdown();
 	});
 
-	async function signInWithToken(groups: Array<string>, label: string): Promise<{userId: string; token: string}> {
+	function newIdentity(label: string): {sub: string; email: string} {
+		return {
+			sub: `guild-sso-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+			email: createUniqueEmail(`guild-sso-${label}`),
+		};
+	}
+
+	async function signInWithToken(
+		groups: Array<string>,
+		label: string,
+		identity = newIdentity(label),
+	): Promise<{userId: string; token: string}> {
 		const {state, client_binding} = await createBuilderWithoutAuth<{state: string; client_binding: string}>(harness)
 			.post('/auth/sso/start')
 			.body({})
@@ -74,11 +85,7 @@ describe('Guild SSO group configuration', () => {
 		const login = await createBuilderWithoutAuth<{user_id: string; token: string}>(harness)
 			.post('/auth/sso/complete')
 			.body({
-				code: JSON.stringify({
-					sub: `guild-sso-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-					email: createUniqueEmail(`guild-sso-${label}`),
-					groups,
-				}),
+				code: JSON.stringify({...identity, groups}),
 				state,
 				client_binding,
 			})
@@ -170,6 +177,32 @@ describe('Guild SSO group configuration', () => {
 		const {userId} = await signInWithToken(['staff'], 'auto');
 		const member = await getMember(harness, owner.token, guildId, userId);
 		expect(member.roles).toContain(staffRole);
+	});
+
+	it('removes members auto-added by SSO groups once they leave every auto-join group', async () => {
+		await createBuilder(harness, owner.token)
+			.patch(`/guilds/${guildId}/sso-config`)
+			.body({auto_join_groups: ['staff']})
+			.expect(200)
+			.execute();
+
+		const autoIdentity = newIdentity('auto-leave');
+		const auto = await signInWithToken(['staff'], 'auto-leave', autoIdentity);
+		await getMember(harness, owner.token, guildId, auto.userId);
+
+		const invitedIdentity = newIdentity('invited-stay');
+		const invited = await signInWithToken([], 'invited-stay', invitedIdentity);
+		const users = getUserRepository();
+		const invitedUser = await users.findUnique(createUserID(BigInt(invited.userId)));
+		await users.patchUpsert(invitedUser!.id, {date_of_birth: LocalDate.fromString('2000-01-01')}, invitedUser!.toRow());
+		await acceptInvite(harness, invited.token, inviteCode);
+		await signInWithToken(['staff'], 'invited-stay', invitedIdentity);
+
+		await signInWithToken([], 'auto-leave', autoIdentity);
+		await signInWithToken([], 'invited-stay', invitedIdentity);
+
+		await createBuilder(harness, owner.token).get(`/guilds/${guildId}/members/${auto.userId}`).expect(404).execute();
+		await getMember(harness, owner.token, guildId, invited.userId);
 	});
 
 	it('restricts joining through invites to members of allowed SSO groups', async () => {

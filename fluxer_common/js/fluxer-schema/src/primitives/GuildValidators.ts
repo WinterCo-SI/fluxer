@@ -90,6 +90,11 @@ export const JoinSourceTypeSchema = createInt32EnumType(
 		[JoinSourceTypes.BOT_INVITE, 'BOT_INVITE', 'Member was added via a bot invite'],
 		[JoinSourceTypes.ADMIN_FORCE_ADD, 'ADMIN_FORCE_ADD', 'Member was force-added by a platform administrator'],
 		[JoinSourceTypes.DISCOVERY, 'DISCOVERY', 'Member joined via guild discovery'],
+		[
+			JoinSourceTypes.SSO_GROUP,
+			'SSO_GROUP',
+			'Member was added automatically through an SSO group and is removed when they leave it',
+		],
 	],
 	'How the member joined the guild',
 	'JoinSourceType',

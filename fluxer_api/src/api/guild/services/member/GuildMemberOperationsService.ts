@@ -93,7 +93,15 @@ import type {GuildMemberUpdateRequest} from '@fluxer/schema/src/domains/guild/Gu
 import type {IRateLimitService} from '@pkgs/rate_limit/src/IRateLimitService';
 import {ms} from 'itty-time';
 
-type JoinSource = 'creator' | 'invite' | 'vanity' | 'bot_invite' | 'admin_force_add' | 'discovery' | 'other';
+type JoinSource =
+	| 'creator'
+	| 'invite'
+	| 'vanity'
+	| 'bot_invite'
+	| 'admin_force_add'
+	| 'discovery'
+	| 'sso_group'
+	| 'other';
 
 const MEMBERSHIP_METADATA_TTL_SECONDS = 365 * 24 * 60 * 60;
 
@@ -168,6 +176,8 @@ function joinSourceName(type: JoinSourceType): JoinSource {
 			return 'admin_force_add';
 		case JoinSourceTypes.DISCOVERY:
 			return 'discovery';
+		case JoinSourceTypes.SSO_GROUP:
+			return 'sso_group';
 		default:
 			return 'other';
 	}
@@ -526,7 +536,11 @@ export class GuildMemberOperationsService {
 		assertMutableUserId(userId);
 		const user = await this.userRepository.findUnique(userId);
 		if (!user) throw new UnknownGuildError();
-		if (joinSourceType !== JoinSourceTypes.ADMIN_FORCE_ADD && joinSourceType !== JoinSourceTypes.BOT_INVITE) {
+		if (
+			joinSourceType !== JoinSourceTypes.ADMIN_FORCE_ADD &&
+			joinSourceType !== JoinSourceTypes.BOT_INVITE &&
+			joinSourceType !== JoinSourceTypes.SSO_GROUP
+		) {
 			const ssoConfig = await ssoGroupRepository.getGuildConfig(guildId);
 			if (ssoConfig.joinRequiredGroups.length > 0) {
 				const groups = await ssoGroupRepository.getEffectiveGroups(userId);

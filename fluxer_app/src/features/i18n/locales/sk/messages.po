@@ -40945,6 +40945,11 @@ msgctxt "community-settings-tab"
 msgid "SSO access"
 msgstr ""
 
+#. Join source label on the community members page. Shown when the member was added automatically because they are in an SSO group.
+#: src/features/channel/components/guild_members_page/MemberTableRow.tsx
+msgid "SSO group"
+msgstr ""
+
 #. Tab in the role editor that binds the role to single sign-on groups from the identity provider.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
