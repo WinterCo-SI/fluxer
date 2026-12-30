@@ -1567,11 +1567,13 @@ msgstr "{count, plural, other {有 # 個連結已在我的最愛中}}"
 msgid "{count, plural, one {# matching post} other {# matching posts}}"
 msgstr "{count, plural, one {# 則相符貼文} other {# 則相符貼文}}"
 
+#. Number of members the identity provider pushed for an SSO group, shown next to the group name.
 #. Number of members who have a role, shown under the role name in the role editor.
 #: src/features/channel/components/ChannelSourcePreview.tsx
 #: src/features/channel/components/direct_message/DMListItem.tsx
 #: src/features/guild/components/bottomsheets/GuildHeaderBottomSheet.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
 #: src/features/user/components/modals/MutualItemsSheet.tsx
 #: src/features/user/components/modals/user_profile_modal/MutualGroupItem.tsx
 msgid "{count, plural, one {# member} other {# members}}"
@@ -3237,6 +3239,11 @@ msgstr "{seconds, plural, other {# 秒}}"
 #: src/features/invite/components/modals/InviteModal.tsx
 msgid "{seconds, plural, one {Your invite link expires in # second.} other {Your invite link expires in # seconds.}}"
 msgstr "{seconds, plural, one {您的邀請連結將於 # 秒後過期。} other {您的邀請連結將於 # 秒後過期。}}"
+
+#. Summary above the SSO group picker. {total} counts every group the picker offers.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "{selected} of {total, plural, one {# group} other {# groups}} selected"
+msgstr "已選擇 {selected} / {total, plural, other {# 個組}}"
 
 #. Small line above the gift name on the sign-in screen opened from a gift link. sender is a display name.
 #: src/features/auth/flow/AuthResourceIdentity.tsx
@@ -5040,6 +5047,11 @@ msgstr "新增好友至群組"
 #: src/features/favorites/components/FavoritesMessages.ts
 msgid "Add from links"
 msgstr "從連結新增"
+
+#. Button in the SSO group picker that adds a group name the identity provider has not pushed through SCIM.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Add group \"{name}\""
+msgstr "添加組“{name}”"
 
 #. Accessible label of the attach button in the new post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -8028,6 +8040,10 @@ msgstr "帳單紀錄"
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Bind"
 msgstr "綁定"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Bind groups to a role in Roles, on the role's SSO groups tab. Only members who can manage a role can change its groups."
+msgstr "在“身分組”中打開某個身分組的“SSO 組”標籤頁進行綁定。只有能管理该身分組的成員才能修改它綁定的組。"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
@@ -13336,6 +13352,16 @@ msgstr "無法載入問題"
 msgid "Couldn't load settings"
 msgstr "無法載入設定"
 
+#. Error when community SSO settings fail to load.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Couldn't load SSO access settings."
+msgstr "無法加載 SSO 訪問設置。"
+
+#. Error in the SSO groups section of the role editor when loading fails.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Couldn't load SSO groups."
+msgstr "無法加載 SSO 組。"
+
 #. Report flow: error shown when the report questions could not be loaded. A Try again button follows.
 #: src/features/moderation/components/report_flow/ReportFlowCopy.ts
 msgid "Couldn't load the form. Check your connection."
@@ -13550,6 +13576,16 @@ msgstr "無法儲存頻道設定"
 #: src/features/user/components/modals/tabs/hooks/useEntranceSound.ts
 msgid "Couldn't save entrance sound"
 msgstr "無法儲存進場音效"
+
+#. Status when saving community SSO join rules fails.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Couldn't save SSO access settings."
+msgstr "無法保存 SSO 訪問設置。"
+
+#. Status when saving the SSO groups of a role fails.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Couldn't save SSO groups."
+msgstr "無法保存 SSO 組。"
 
 #. Error toast when saving or resetting the member list order fails without a server message.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
@@ -15447,6 +15483,8 @@ msgid "Deleted {duration} of the member's recent message history"
 msgstr "已刪除該成員最近 {duration} 的訊息紀錄"
 
 #. Name shown for a role in a self-assignable role section, or a role a section requires, that no longer exists.
+#. Shown in the SSO role binding overview for a binding whose role no longer exists.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleMessages.ts
 msgid "Deleted role"
 msgstr "已刪除的身分組"
@@ -21549,6 +21587,16 @@ msgstr "群組已更新"
 msgid "Grouping"
 msgstr "分組"
 
+#. Label of the count of SSO groups the identity provider pushed through SCIM, in community SSO settings.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Groups from your identity provider"
+msgstr "身份提供商同步的組"
+
+#. Label of the count of distinct SSO groups used by the allowed and auto-join lists.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Groups in join rules"
+msgstr "加入規則使用的組"
+
 #. Option label for the screen-share codec select while the HEVC opt-in is off and the option is disabled. H.265 is a codec name and should stay literal.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControls.tsx
 msgid "H.265 (requires opt-in)"
@@ -23827,6 +23875,10 @@ msgstr "以其要求的權限加入您選擇的社群。"
 msgid "Join a P2P call?"
 msgstr "加入 P2P 通話？"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Join automatically"
+msgstr "自動加入"
+
 #. Action label in the DM channel header pill that joins an ongoing call.
 #. Primary CTA button in the mobile direct-call lobby bottom sheet. Joins the active call.
 #. Primary CTA button in the mobile direct-call lobby bottom sheet. Joins the active call.
@@ -25232,6 +25284,15 @@ msgstr "正在載入推播訂閱…"
 msgid "Loading reactions"
 msgstr "正在載入反應"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Loading SSO access settings…"
+msgstr "正在加載 SSO 訪問設置…"
+
+#. Loading text of the SSO groups section of the role editor.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Loading SSO groups…"
+msgstr "正在加載 SSO 組…"
+
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 msgid "Loading states"
 msgstr "載入狀態"
@@ -26261,6 +26322,11 @@ msgstr "成員看不到身分組頁面。請先新增一個區段，再開啟此
 msgid "Members can't see this section until it has a role."
 msgstr "在加入身分組之前，成員看不到這個區段。"
 
+#. Description at the top of the SSO groups section of the role editor.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Members in any selected SSO group get this role, and lose it when they leave every selected group. Members already pushed through SCIM get it right away; others at their next SSO sign-in."
+msgstr "屬於任一所選 SSO 組的成員會取得此身分組，離開所有所選組后會失去它。已通過 SCIM 同步的成員會立即取得；其他成員在下次 SSO 登錄時取得。"
+
 #. Help text under the "Only show this section to members with certain roles" switch in the Advanced settings of a self-assignable role section. Shown only while the switch is on, above the list of roles.
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleAccessField.tsx
 msgid "Members need at least one of these roles to see this section and pick from it."
@@ -26280,6 +26346,10 @@ msgstr "任何年齡的成員都可以開啟。"
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/AgeRestrictionSection.tsx
 msgid "Members of any age can open its channels."
 msgstr "任何年齡的成員都可以開啟此類別的頻道。"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Members of the selected groups are added to this community at SSO sign-in or when SCIM adds them to the group. Requires Manage Community."
+msgstr "所選組的成員在 SSO 登錄或被 SCIM 加入该組時會自動加入此社群。需要“管理社群”權限。"
 
 #. Help text under the "Let members pick roles" switch in the community roles settings. "Roles page" is the page where members give themselves roles.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/SelfAssignableRolesSwitchRedesign.tsx
@@ -28629,6 +28699,11 @@ msgstr "還沒有任何禮物"
 msgid "No group DMs or communities where you can grant the requested permissions are available."
 msgstr "沒有可授予所要求權限的社群或群組私訊。"
 
+#. Shown in the SSO group picker when the search matches no group.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "No groups match."
+msgstr "沒有匹配的組。"
+
 #. Description for the encoder path select, shown when this device has no hardware video encoder. Prefer hardware and Automatic are the option labels of the same select.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControlsState.ts
 msgid "No hardware encoder was found on this device, so Prefer hardware works like Automatic."
@@ -28879,6 +28954,10 @@ msgstr "沒有結果"
 #: src/features/user/components/settings_utils/section_registry/PrivacySafetySections.ts
 msgid "No ring"
 msgstr "無鈴聲"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "No role is bound to an SSO group yet."
+msgstr "還沒有身分組綁定 SSO 組。"
 
 #. Shown in the member list order mode when no role is shown separately in the member list. The quoted text is the switch label in the role editor and must match its translation.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
@@ -29413,6 +29492,11 @@ msgstr "未設定"
 #: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "Not shown in Explore"
 msgstr "不會在探索中顯示"
+
+#. Shown next to an SSO group name that was typed by hand; its members are only known when they sign in with SSO.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Not synced by SCIM"
+msgstr "未通過 SCIM 同步"
 
 #. Notice in channel permissions when the overrides differ from the category. {category} is the category name.
 #: src/features/channel/components/modals/channel_tabs/channel_permissions_tab/ChannelPermissionMessages.ts
@@ -29965,6 +30049,10 @@ msgstr "只有 {communityName} 的成員可以領取這份禮物。"
 #: src/features/gift/utils/GiftMessageDescriptors.ts
 msgid "Only members of the community this gift is for can claim it."
 msgstr "只有這份禮物指定社群的成員可以領取。"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Only members of the selected groups can join through invites. Leave empty to let anyone with an invite join. Requires Manage Community."
+msgstr "只有所選組的成員可以通過邀請加入。留空則任何持有邀請的人都可加入。需要“管理社群”權限。"
 
 #: src/features/guild/components/modals/guild_tabs/CloneAllowedToggle.tsx
 msgid "Only members with the \"{manageCommunityPermissionLabel}\" permission can change this."
@@ -34385,6 +34473,11 @@ msgstr "要移除 {reactorName} 的 {emojiNameWithColons} 表情符號反應嗎�
 msgid "Remove {engineName}"
 msgstr "移除 {engineName}"
 
+#. Accessible label of the remove button on a selected SSO group chip.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Remove {name}"
+msgstr "移除 {name}"
+
 #. Accessible label of the button that removes a member from a role. {name} is the member, {role} the role.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
 msgid "Remove {name} from {role}"
@@ -35343,6 +35436,7 @@ msgstr "重新傳送（{secondsRemaining} 秒）"
 msgid "Resend email"
 msgstr "重寄驗證信"
 
+#. Button that discards unsaved SSO group changes of a role.
 #. Button that resets the theme color to the default indigo in the setup wizard branding step.
 #. Confirm button of the dialog that resets voice and video settings to their defaults.
 #. Destructive button that clears local app data except preserved drafts and reloads the app.
@@ -35350,6 +35444,8 @@ msgstr "重寄驗證信"
 #: src/features/app/components/dialogs/shared/UnsavedChangesBannerContent.tsx
 #: src/features/app/components/floating/ColorPickerPopover.tsx
 #: src/features/app/components/setup/SetupBrandingFields.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 #: src/features/platform/crash_reports/ResetAppDataDialog.tsx
@@ -36228,6 +36324,15 @@ msgstr "身分組"
 msgid "Roles and members"
 msgstr "身分組和成員"
 
+#. Label of the count of community roles bound to at least one SSO group. Shown as "3 / 12".
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Roles bound to SSO groups"
+msgstr "已綁定 SSO 組的身分組"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Roles from SSO groups"
+msgstr "由 SSO 組授予的身分組"
+
 #. Accessible name of the list of roles in a self-assignable role section that has no text of its own. {section} is the section, for example "section 2".
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleSectionBody.tsx
 msgid "Roles in {section}"
@@ -36466,10 +36571,19 @@ msgstr "儲存變更"
 msgid "Save favorite"
 msgstr "儲存到我的最愛"
 
+#. Button that saves the SSO groups bound to a role.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Save groups"
+msgstr "保存組"
+
 #. Primary button label in the icon crop modal.
 #: src/features/expressions/components/modals/AssetCropModal.tsx
 msgid "Save icon"
 msgstr "儲存圖示"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Save join rules"
+msgstr "保存加入規則"
 
 #: src/features/auth/components/pages/ResetPasswordPage.tsx
 msgid "Save password"
@@ -36500,7 +36614,11 @@ msgid "Saved media autocomplete"
 msgstr "已儲存的媒體自動完成"
 
 #. Button or menu action label in the buttons tab. Keep it concise.
+#. Status after community SSO join rules were saved.
+#. Status after the SSO groups of a role were saved.
 #. Toast after saving the Operators' wall settings.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
 msgid "Saved."
@@ -37010,6 +37128,11 @@ msgstr "僅搜尋此私訊"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Search or create a post..."
 msgstr "搜尋或建立貼文…"
+
+#. Placeholder of the search input in the SSO group picker. Typing a name that is not listed offers to add it.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Search or type a group name"
+msgstr "搜索或輸入組名"
 
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #. Placeholder text in the desktop quick switcher when it only searches the other signed-in accounts.
@@ -40821,6 +40944,18 @@ msgstr "正方形，至少 64 × 64 像素，用於深色瀏覽器分頁。"
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "Square, at least 64 by 64 pixels."
 msgstr "正方形，至少 64 × 64 像素。"
+
+#. Community settings tab for binding roles and join rules to SSO groups.
+#: src/features/user/components/settings_utils/GuildSettingsConstants.ts
+msgctxt "community-settings-tab"
+msgid "SSO access"
+msgstr "SSO 訪問"
+
+#. Tab in the role editor that binds the role to single sign-on groups from the identity provider.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
+msgid "SSO groups"
+msgstr "SSO 組"
 
 #. SSO callback page error shown when the SSO sign-in timed out before the callback arrived.
 #: src/features/auth/components/pages/SsoCallbackPage.tsx
@@ -50371,6 +50506,10 @@ msgstr "誰可以傳私訊"
 msgid "Who can friend"
 msgstr "誰可以加我好友"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Who can join"
+msgstr "誰可以加入"
+
 #. Accessible label for the group of options in the privacy setup modal.
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "Who can message you"
@@ -50976,6 +51115,11 @@ msgstr "您現在可以關閉此分頁並返回應用程式。"
 #: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "You can only add up to {maxTags} tags."
 msgstr "您最多只能新增 {maxTags} 個標籤。"
+
+#. Notice in the SSO groups section of the role editor when the user cannot manage the role.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "You can only change SSO groups of roles below your highest role."
+msgstr "你只能修改低於你最高身分組的身分組所綁定的 SSO 組。"
 
 #. Error on the Roles page when the member already has as many roles from a section as it allows.
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRolesView.tsx
@@ -52532,6 +52676,11 @@ msgstr "您的最高身分組是 {role}。"
 #: src/features/auth/components/pages/SsoCallbackPage.tsx
 msgid "Your identity provider didn't finish signing you in."
 msgstr "您的身分識別提供者未完成登入。"
+
+#. Empty state of the SSO group picker.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Your identity provider has not pushed any groups through SCIM yet. Type a group name to add it."
+msgstr "身份提供商尚未通過 SCIM 同步任何組。可直接輸入組名添加。"
 
 #. SSO callback page error shown when the SSO callback is missing code or state parameters.
 #: src/features/auth/components/pages/SsoCallbackPage.tsx

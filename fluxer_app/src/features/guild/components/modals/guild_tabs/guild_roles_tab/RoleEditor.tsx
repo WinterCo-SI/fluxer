@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {PermissionRoleCategory} from '@app/features/app/components/dialogs/shared/PermissionComponents';
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {LayoutToggleButtons} from '@app/features/channel/components/modals/channel_tabs/channel_permissions_tab/LayoutToggleButtons';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildRolesTab.module.css';
 import {RoleIconField} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleIconField';
 import {SelfAssignableRoleBlock} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/SelfAssignableRoleBlock';
 import type {RoleUpdate} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/shared';
+import {RoleSsoGroupsPanel} from '@app/features/guild/components/sso/RoleSsoGroupsPanel';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import type * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
@@ -243,6 +245,25 @@ export const RoleEditor: React.FC<RoleEditorProps> = observer(
 										/>
 									</div>
 								)}
+								{selectedRole &&
+									!selectedRole.isEveryone &&
+									!selectedRole.managed &&
+									RuntimeConfig.getSnapshot().sso?.enabled === true && (
+										<>
+											<div
+												className={styles.sectionSubtitle}
+												data-flx="guild.guild-tabs.guild-roles-tab.section-subtitle--sso"
+											>
+												<Trans>SSO groups</Trans>
+											</div>
+											<RoleSsoGroupsPanel
+												key={selectedRole.id}
+												guildId={selectedRole.guildId}
+												roleId={selectedRole.id}
+												editable={canManageRoles && !selectedRoleLocked}
+											/>
+										</>
+									)}
 								<div className={styles.sectionRow} data-flx="guild.guild-tabs.guild-roles-tab.section-row--2">
 									<div className={styles.permHeaderRow} data-flx="guild.guild-tabs.guild-roles-tab.perm-header-row">
 										<p className={styles.permHelp} data-flx="guild.guild-tabs.guild-roles-tab.perm-help">

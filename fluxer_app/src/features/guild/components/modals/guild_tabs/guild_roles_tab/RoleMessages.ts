@@ -78,6 +78,10 @@ export const TAB_MEMBERS = msg({
 	message: 'Members',
 	comment: 'Tab in the role editor with the members who have the role.',
 });
+export const TAB_SSO_GROUPS = msg({
+	message: 'SSO groups',
+	comment: 'Tab in the role editor that binds the role to single sign-on groups from the identity provider.',
+});
 export const BACK_TO_ROLES = msg({
 	message: 'Back to roles',
 	comment: 'Button that returns to the role list, shown above the role editor on mobile and in Member list order mode.',

@@ -102,7 +102,9 @@ Turn on "Allow the provider to provision users and groups over SCIM" and set a b
 
 ### Guild SSO access
 
-People with Manage Roles can open a community's "SSO access" settings to map SSO groups to roles. People with Manage Community can set which SSO groups may join through invites and which groups are added to the community automatically at sign-in. Role mappings are applied at every SSO sign-in, SCIM group change, and when someone joins through an invite.
+SSO groups are bound to a role on that role's "SSO groups" tab in the community's role settings. Only people who can manage the role can change its groups: they need Manage Roles and a highest role above it, unless they own the community. Groups the IdP pushed through SCIM are listed with their member counts; a group the IdP only sends at sign-in can be typed in by name. Role mappings are applied at every SSO sign-in, SCIM group change, and when someone joins through an invite. When a group is bound to a role, members SCIM already pushed into the group get the role right away.
+
+The community's "SSO access" settings show how many groups the IdP pushed and how many roles are bound, list every role binding, and let people with Manage Community pick which SSO groups may join through invites and which groups are added to the community automatically.
 
 ### Removing someone
 

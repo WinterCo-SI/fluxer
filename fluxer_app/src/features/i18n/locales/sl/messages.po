@@ -1565,11 +1565,13 @@ msgstr "{count, plural, one {# povezava je bila že med priljubljenimi} two {# p
 msgid "{count, plural, one {# matching post} other {# matching posts}}"
 msgstr "{count, plural, one {# ujemajoča se objava} two {# ujemajoči se objavi} few {# ujemajoče se objave} other {# ujemajočih se objav}}"
 
+#. Number of members the identity provider pushed for an SSO group, shown next to the group name.
 #. Number of members who have a role, shown under the role name in the role editor.
 #: src/features/channel/components/ChannelSourcePreview.tsx
 #: src/features/channel/components/direct_message/DMListItem.tsx
 #: src/features/guild/components/bottomsheets/GuildHeaderBottomSheet.tsx
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
 #: src/features/user/components/modals/MutualItemsSheet.tsx
 #: src/features/user/components/modals/user_profile_modal/MutualGroupItem.tsx
 msgid "{count, plural, one {# member} other {# members}}"
@@ -3235,6 +3237,11 @@ msgstr "{seconds, plural, one {# sekunda} two {# sekundi} few {# sekunde} other 
 #: src/features/invite/components/modals/InviteModal.tsx
 msgid "{seconds, plural, one {Your invite link expires in # second.} other {Your invite link expires in # seconds.}}"
 msgstr "{seconds, plural, one {Tvoja povezava za povabilo poteče čez # sekundo.} two {Tvoja povezava za povabilo poteče čez # sekundi.} few {Tvoja povezava za povabilo poteče čez # sekunde.} other {Tvoja povezava za povabilo poteče čez # sekund.}}"
+
+#. Summary above the SSO group picker. {total} counts every group the picker offers.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "{selected} of {total, plural, one {# group} other {# groups}} selected"
+msgstr ""
 
 #. Small line above the gift name on the sign-in screen opened from a gift link. sender is a display name.
 #: src/features/auth/flow/AuthResourceIdentity.tsx
@@ -5038,6 +5045,11 @@ msgstr "Dodaj prijatelje v skupino"
 #: src/features/favorites/components/FavoritesMessages.ts
 msgid "Add from links"
 msgstr "Dodaj iz povezav"
+
+#. Button in the SSO group picker that adds a group name the identity provider has not pushed through SCIM.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Add group \"{name}\""
+msgstr ""
 
 #. Accessible label of the attach button in the new post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -8026,6 +8038,10 @@ msgstr "Zgodovina plačil"
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Bind"
 msgstr "Dodeli"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Bind groups to a role in Roles, on the role's SSO groups tab. Only members who can manage a role can change its groups."
+msgstr ""
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
@@ -13334,6 +13350,16 @@ msgstr "Vprašanj ni bilo mogoče naložiti"
 msgid "Couldn't load settings"
 msgstr "Nastavitev ni bilo mogoče naložiti"
 
+#. Error when community SSO settings fail to load.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Couldn't load SSO access settings."
+msgstr ""
+
+#. Error in the SSO groups section of the role editor when loading fails.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Couldn't load SSO groups."
+msgstr ""
+
 #. Report flow: error shown when the report questions could not be loaded. A Try again button follows.
 #: src/features/moderation/components/report_flow/ReportFlowCopy.ts
 msgid "Couldn't load the form. Check your connection."
@@ -13548,6 +13574,16 @@ msgstr "Nastavitev kanala ni bilo mogoče shraniti"
 #: src/features/user/components/modals/tabs/hooks/useEntranceSound.ts
 msgid "Couldn't save entrance sound"
 msgstr "Zvoka ob vstopu ni bilo mogoče shraniti"
+
+#. Status when saving community SSO join rules fails.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Couldn't save SSO access settings."
+msgstr ""
+
+#. Status when saving the SSO groups of a role fails.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Couldn't save SSO groups."
+msgstr ""
 
 #. Error toast when saving or resetting the member list order fails without a server message.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
@@ -15445,6 +15481,8 @@ msgid "Deleted {duration} of the member's recent message history"
 msgstr "Izbrisana zgodovina sporočil člana za zadnje obdobje: {duration}"
 
 #. Name shown for a role in a self-assignable role section, or a role a section requires, that no longer exists.
+#. Shown in the SSO role binding overview for a binding whose role no longer exists.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleMessages.ts
 msgid "Deleted role"
 msgstr "Izbrisana vloga"
@@ -21547,6 +21585,16 @@ msgstr "Skupina je posodobljena"
 msgid "Grouping"
 msgstr "Združevanje"
 
+#. Label of the count of SSO groups the identity provider pushed through SCIM, in community SSO settings.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Groups from your identity provider"
+msgstr ""
+
+#. Label of the count of distinct SSO groups used by the allowed and auto-join lists.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Groups in join rules"
+msgstr ""
+
 #. Option label for the screen-share codec select while the HEVC opt-in is off and the option is disabled. H.265 is a codec name and should stay literal.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControls.tsx
 msgid "H.265 (requires opt-in)"
@@ -23825,6 +23873,10 @@ msgstr "Pridružitev izbrani skupnosti z dovoljenji, ki jih zahteva aplikacija."
 msgid "Join a P2P call?"
 msgstr "Se želiš pridružiti klicu P2P?"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Join automatically"
+msgstr ""
+
 #. Action label in the DM channel header pill that joins an ongoing call.
 #. Primary CTA button in the mobile direct-call lobby bottom sheet. Joins the active call.
 #. Primary CTA button in the mobile direct-call lobby bottom sheet. Joins the active call.
@@ -25230,6 +25282,15 @@ msgstr "Nalaganje naročnin na potisna obvestila …"
 msgid "Loading reactions"
 msgstr "Nalaganje reakcij"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Loading SSO access settings…"
+msgstr ""
+
+#. Loading text of the SSO groups section of the role editor.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Loading SSO groups…"
+msgstr ""
+
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 msgid "Loading states"
 msgstr "Stanja nalaganja"
@@ -26259,6 +26320,11 @@ msgstr "Člani ne vidijo strani Vloge. Dodajte razdelek in nato to vklopite."
 msgid "Members can't see this section until it has a role."
 msgstr "Člani tega razdelka ne bodo videli, dokler ne bo imel vloge."
 
+#. Description at the top of the SSO groups section of the role editor.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Members in any selected SSO group get this role, and lose it when they leave every selected group. Members already pushed through SCIM get it right away; others at their next SSO sign-in."
+msgstr ""
+
 #. Help text under the "Only show this section to members with certain roles" switch in the Advanced settings of a self-assignable role section. Shown only while the switch is on, above the list of roles.
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleAccessField.tsx
 msgid "Members need at least one of these roles to see this section and pick from it."
@@ -26278,6 +26344,10 @@ msgstr "Člani katere koli starosti ga lahko odprejo."
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/AgeRestrictionSection.tsx
 msgid "Members of any age can open its channels."
 msgstr "Člani katere koli starosti lahko odprejo njene kanale."
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Members of the selected groups are added to this community at SSO sign-in or when SCIM adds them to the group. Requires Manage Community."
+msgstr ""
 
 #. Help text under the "Let members pick roles" switch in the community roles settings. "Roles page" is the page where members give themselves roles.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/SelfAssignableRolesSwitchRedesign.tsx
@@ -28627,6 +28697,11 @@ msgstr "Še ni daril"
 msgid "No group DMs or communities where you can grant the requested permissions are available."
 msgstr "Ni skupinskih pogovorov ali skupnosti, kjer lahko podeliš zahtevana dovoljenja."
 
+#. Shown in the SSO group picker when the search matches no group.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "No groups match."
+msgstr ""
+
 #. Description for the encoder path select, shown when this device has no hardware video encoder. Prefer hardware and Automatic are the option labels of the same select.
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControlsState.ts
 msgid "No hardware encoder was found on this device, so Prefer hardware works like Automatic."
@@ -28877,6 +28952,10 @@ msgstr "Ni najdenih zadetkov"
 #: src/features/user/components/settings_utils/section_registry/PrivacySafetySections.ts
 msgid "No ring"
 msgstr "Brez zvonjenja"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "No role is bound to an SSO group yet."
+msgstr ""
 
 #. Shown in the member list order mode when no role is shown separately in the member list. The quoted text is the switch label in the role editor and must match its translation.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
@@ -29411,6 +29490,11 @@ msgstr "Ni nastavljeno"
 #: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "Not shown in Explore"
 msgstr "Ni prikazano v razdelku Razišči"
+
+#. Shown next to an SSO group name that was typed by hand; its members are only known when they sign in with SSO.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Not synced by SCIM"
+msgstr ""
 
 #. Notice in channel permissions when the overrides differ from the category. {category} is the category name.
 #: src/features/channel/components/modals/channel_tabs/channel_permissions_tab/ChannelPermissionMessages.ts
@@ -29963,6 +30047,10 @@ msgstr "To darilo lahko prevzamejo samo člani skupnosti {communityName}."
 #: src/features/gift/utils/GiftMessageDescriptors.ts
 msgid "Only members of the community this gift is for can claim it."
 msgstr "To darilo lahko prevzamejo samo člani skupnosti, ki ji je namenjeno."
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Only members of the selected groups can join through invites. Leave empty to let anyone with an invite join. Requires Manage Community."
+msgstr ""
 
 #: src/features/guild/components/modals/guild_tabs/CloneAllowedToggle.tsx
 msgid "Only members with the \"{manageCommunityPermissionLabel}\" permission can change this."
@@ -34383,6 +34471,11 @@ msgstr "Želiš odstraniti reakcijo {emojiNameWithColons} uporabnika {reactorNam
 msgid "Remove {engineName}"
 msgstr "Odstrani {engineName}"
 
+#. Accessible label of the remove button on a selected SSO group chip.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Remove {name}"
+msgstr ""
+
 #. Accessible label of the button that removes a member from a role. {name} is the member, {role} the role.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
 msgid "Remove {name} from {role}"
@@ -35341,6 +35434,7 @@ msgstr "Pošlji znova ({secondsRemaining} s)"
 msgid "Resend email"
 msgstr "Znova pošlji e-pošto"
 
+#. Button that discards unsaved SSO group changes of a role.
 #. Button that resets the theme color to the default indigo in the setup wizard branding step.
 #. Confirm button of the dialog that resets voice and video settings to their defaults.
 #. Destructive button that clears local app data except preserved drafts and reloads the app.
@@ -35348,6 +35442,8 @@ msgstr "Znova pošlji e-pošto"
 #: src/features/app/components/dialogs/shared/UnsavedChangesBannerContent.tsx
 #: src/features/app/components/floating/ColorPickerPopover.tsx
 #: src/features/app/components/setup/SetupBrandingFields.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 #: src/features/platform/crash_reports/ResetAppDataDialog.tsx
@@ -36226,6 +36322,15 @@ msgstr "Vloge"
 msgid "Roles and members"
 msgstr "Vloge in člani"
 
+#. Label of the count of community roles bound to at least one SSO group. Shown as "3 / 12".
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Roles bound to SSO groups"
+msgstr ""
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Roles from SSO groups"
+msgstr ""
+
 #. Accessible name of the list of roles in a self-assignable role section that has no text of its own. {section} is the section, for example "section 2".
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRoleSectionBody.tsx
 msgid "Roles in {section}"
@@ -36464,10 +36569,19 @@ msgstr "Shrani spremembe"
 msgid "Save favorite"
 msgstr "Shrani med priljubljene"
 
+#. Button that saves the SSO groups bound to a role.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "Save groups"
+msgstr ""
+
 #. Primary button label in the icon crop modal.
 #: src/features/expressions/components/modals/AssetCropModal.tsx
 msgid "Save icon"
 msgstr "Shrani ikono"
+
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Save join rules"
+msgstr ""
 
 #: src/features/auth/components/pages/ResetPasswordPage.tsx
 msgid "Save password"
@@ -36498,7 +36612,11 @@ msgid "Saved media autocomplete"
 msgstr "Samodokončanje shranjenih medijev"
 
 #. Button or menu action label in the buttons tab. Keep it concise.
+#. Status after community SSO join rules were saved.
+#. Status after the SSO groups of a role were saved.
 #. Toast after saving the Operators' wall settings.
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
 msgid "Saved."
@@ -37008,6 +37126,11 @@ msgstr "Išči samo v trenutnem zasebnem pogovoru"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Search or create a post..."
 msgstr "Išči ali ustvari objavo …"
+
+#. Placeholder of the search input in the SSO group picker. Typing a name that is not listed offers to add it.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Search or type a group name"
+msgstr ""
 
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #. Placeholder text in the desktop quick switcher when it only searches the other signed-in accounts.
@@ -40819,6 +40942,18 @@ msgstr "Kvadratna, vsaj 64 × 64 slikovnih pik, za temne zavihke brskalnika."
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "Square, at least 64 by 64 pixels."
 msgstr "Kvadratna, vsaj 64 × 64 slikovnih pik."
+
+#. Community settings tab for binding roles and join rules to SSO groups.
+#: src/features/user/components/settings_utils/GuildSettingsConstants.ts
+msgctxt "community-settings-tab"
+msgid "SSO access"
+msgstr ""
+
+#. Tab in the role editor that binds the role to single sign-on groups from the identity provider.
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
+#: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleMessages.ts
+msgid "SSO groups"
+msgstr ""
 
 #. SSO callback page error shown when the SSO sign-in timed out before the callback arrived.
 #: src/features/auth/components/pages/SsoCallbackPage.tsx
@@ -50369,6 +50504,10 @@ msgstr "Kdo lahko pošlje zasebno sporočilo"
 msgid "Who can friend"
 msgstr "Kdo lahko pošlje prošnjo za prijateljstvo"
 
+#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
+msgid "Who can join"
+msgstr ""
+
 #. Accessible label for the group of options in the privacy setup modal.
 #: src/features/user/components/modals/PrivacySetupModal.tsx
 msgid "Who can message you"
@@ -50974,6 +51113,11 @@ msgstr "Zdaj lahko zapreš ta zavihek in se vrneš v aplikacijo."
 #: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "You can only add up to {maxTags} tags."
 msgstr "Dodaš lahko največ {maxTags} oznak."
+
+#. Notice in the SSO groups section of the role editor when the user cannot manage the role.
+#: src/features/guild/components/sso/RoleSsoGroupsPanel.tsx
+msgid "You can only change SSO groups of roles below your highest role."
+msgstr ""
 
 #. Error on the Roles page when the member already has as many roles from a section as it allows.
 #: src/features/guild/components/self_assignable_roles/SelfAssignableRolesView.tsx
@@ -52530,6 +52674,11 @@ msgstr "Tvoja najvišja vloga je {role}."
 #: src/features/auth/components/pages/SsoCallbackPage.tsx
 msgid "Your identity provider didn't finish signing you in."
 msgstr "Ponudnik identitete ni dokončal tvoje prijave."
+
+#. Empty state of the SSO group picker.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Your identity provider has not pushed any groups through SCIM yet. Type a group name to add it."
+msgstr ""
 
 #. SSO callback page error shown when the SSO callback is missing code or state parameters.
 #: src/features/auth/components/pages/SsoCallbackPage.tsx
