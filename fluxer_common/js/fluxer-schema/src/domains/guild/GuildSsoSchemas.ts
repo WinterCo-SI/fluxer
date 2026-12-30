@@ -58,8 +58,18 @@ export const GuildSsoGroupSchema = z.object({
 
 export type GuildSsoGroup = z.infer<typeof GuildSsoGroupSchema>;
 
+export const GuildSsoGroupsQuery = z.object({
+	q: z.string().trim().max(256).optional().default('').describe('Only groups whose name contains this text'),
+	limit: z.coerce.number().int().min(1).max(100).optional().default(50).describe('Number of groups to return'),
+	offset: z.coerce.number().int().min(0).optional().default(0).describe('Pagination offset'),
+});
+
+export type GuildSsoGroupsQuery = z.infer<typeof GuildSsoGroupsQuery>;
+
 export const GuildSsoGroupsResponse = z.object({
-	groups: z.array(GuildSsoGroupSchema).describe('SSO groups that can be picked, sorted by name'),
+	groups: z.array(GuildSsoGroupSchema).describe('One page of SSO groups that can be picked, sorted by name'),
+	total: z.number().int().nonnegative().describe('Groups matching the query, across all pages'),
+	scim_total: z.number().int().nonnegative().describe('Groups the identity provider pushed through SCIM'),
 });
 
 export type GuildSsoGroupsResponse = z.infer<typeof GuildSsoGroupsResponse>;

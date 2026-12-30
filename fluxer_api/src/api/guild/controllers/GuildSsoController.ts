@@ -30,6 +30,7 @@ import {
 	GuildSsoConfigResponse,
 	GuildSsoConfigUpdateRequest,
 	type GuildSsoGroup,
+	GuildSsoGroupsQuery,
 	GuildSsoGroupsResponse,
 } from '@fluxer/schema/src/domains/guild/GuildSsoSchemas';
 import type {Context} from 'hono';
@@ -156,6 +157,7 @@ export function GuildSsoController(app: HonoApp) {
 		RateLimitMiddleware(RateLimitConfigs.GUILD_GET),
 		LoginRequired,
 		Validator('param', GuildIdParam),
+		Validator('query', GuildSsoGroupsQuery),
 		OpenAPI({
 			operationId: 'list_guild_sso_groups',
 			summary: 'List pickable SSO groups',
@@ -164,24 +166,42 @@ export function GuildSsoController(app: HonoApp) {
 			security: ['botToken', 'bearerToken', 'sessionToken'],
 			tags: ['Guilds'],
 			description:
-				'Lists the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Requires MANAGE_ROLES or MANAGE_GUILD.',
+				'Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Filter with q and page with limit and offset. Requires MANAGE_ROLES or MANAGE_GUILD.',
 		}),
 		async (ctx) => {
 			const guildId = createGuildID(ctx.req.valid('param').guild_id);
 			await requireAnySsoPermission(ctx, guildId);
-			const groups = new Map<string, GuildSsoGroup>();
-			for (const row of await scimRepository.listGroups()) {
-				groups.set(row.display_name, {name: row.display_name, member_count: row.members?.size ?? 0, source: 'scim'});
-			}
+			const {q, limit, offset} = ctx.req.valid('query');
+			const summaries = await scimRepository.listGroupSummaries();
+			const known = new Set(summaries.map((group) => group.name));
 			const config = await ssoGroupRepository.getGuildConfig(guildId);
+			const configured = new Map<string, GuildSsoGroup>();
+			const toScim = (group: {name: string; memberCount: number}): GuildSsoGroup => ({
+				name: group.name,
+				member_count: group.memberCount,
+				source: 'scim',
+			});
 			for (const name of [
 				...config.roleMappings.map(({group}) => group),
 				...config.joinRequiredGroups,
 				...config.autoJoinGroups,
 			]) {
-				if (!groups.has(name)) groups.set(name, {name, member_count: null, source: 'configured'});
+				if (!known.has(name)) configured.set(name, {name, member_count: null, source: 'configured'});
 			}
-			return ctx.json({groups: [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))});
+			const needle = q.toLowerCase();
+			const matching = needle ? summaries.filter((group) => group.name.toLowerCase().includes(needle)) : summaries;
+			const extra = [...configured.values()].filter((group) => group.name.toLowerCase().includes(needle));
+			const page =
+				extra.length === 0
+					? matching.slice(offset, offset + limit).map(toScim)
+					: [...matching.map(toScim), ...extra]
+							.sort((a, b) => a.name.localeCompare(b.name))
+							.slice(offset, offset + limit);
+			return ctx.json({
+				groups: page,
+				total: matching.length + extra.length,
+				scim_total: summaries.length,
+			});
 		},
 	);
 	app.get(
