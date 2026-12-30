@@ -1731,18 +1731,11 @@ impl<T: Transport> MessagesShard<T> {
         context: &ResponseContext,
     ) -> ApiUserPartial {
         if let Some(author_id) = message.author_id {
-            let mut author = context
+            return context
                 .users
                 .get(&author_id)
                 .cloned()
                 .unwrap_or_else(|| deleted_user(author_id, &options.instance_name));
-            if message.webhook_id.is_none()
-                && let Some(username) = &message.webhook_name
-            {
-                author.username = username.clone();
-                author.global_name = None;
-            }
-            return author;
         }
         if let (Some(webhook_id), Some(webhook_name)) =
             (message.webhook_id, message.webhook_name.clone())
@@ -4635,64 +4628,6 @@ mod tests {
         assert_eq!(parsed.len(), run + data_packages);
         assert!(run >= 5);
         assert!(data_packages >= 1);
-    }
-
-    fn bot_partial(id: i64) -> ApiUserPartial {
-        ApiUserPartial {
-            id: id.to_string(),
-            username: "AccountName".to_owned(),
-            discriminator: "0001".to_owned(),
-            global_name: Some("Account Global".to_owned()),
-            avatar: Some("bot-avatar".to_owned()),
-            avatar_color: None,
-            bot: Some(true),
-            system: None,
-            flags: 0,
-            mention_flags: None,
-            mention_reply_flags: None,
-        }
-    }
-
-    fn author_message(author_id: i64, webhook_name: Option<&str>) -> Message {
-        serde_json::from_value(json!({
-            "message_id": "1449544529132171273",
-            "channel_id": "1431572375251247158",
-            "bucket": 399,
-            "author_id": author_id.to_string(),
-            "webhook_name": webhook_name,
-            "type": 0,
-            "version": 0,
-            "content": "hi"
-        }))
-        .unwrap()
-    }
-
-    #[test]
-    fn a_bot_message_username_overrides_the_account_name() {
-        let deleted = DeletedMessageKeys::default();
-        let shard = recording_shard(&deleted);
-        let options = signing_options();
-        let author_id = 1_130_650_140_672_000_000;
-        let context = ResponseContext {
-            users: [(author_id, bot_partial(author_id))].into_iter().collect(),
-            ..ResponseContext::default()
-        };
-
-        let author = shard.resolve_author(
-            &author_message(author_id, Some("Per Message")),
-            &options,
-            &context,
-        );
-
-        assert_eq!("Per Message", author.username);
-        assert_eq!(None, author.global_name);
-        assert_eq!(author_id.to_string(), author.id);
-        assert_eq!(Some("bot-avatar".to_owned()), author.avatar);
-        assert_eq!(Some(true), author.bot);
-
-        let unchanged = shard.resolve_author(&author_message(author_id, None), &options, &context);
-        assert_eq!("AccountName", unchanged.username);
-        assert_eq!(Some("Account Global".to_owned()), unchanged.global_name);
     }
 
     #[test]

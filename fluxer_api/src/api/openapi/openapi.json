@@ -41991,11 +41991,7 @@
 							{"type": "null"}
 						]
 					},
-					"tts": {"description": "Whether this is a text-to-speech message", "type": "boolean"},
-					"username": {
-						"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
-						"type": ["string", "null"]
-					}
+					"tts": {"description": "Whether this is a text-to-speech message", "type": "boolean"}
 				}
 			},
 			"ChannelInviteCreateRequest": {
@@ -47657,10 +47653,6 @@
 									{"maxItems": 3, "type": "array", "items": {"$ref": "#/components/schemas/SnowflakeType"}},
 									{"type": "null"}
 								]
-							},
-							"username": {
-								"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
-								"type": ["string", "null"]
 							}
 						},
 						"description": "The first message of the post",
@@ -47734,10 +47726,6 @@
 							{"maxItems": 3, "type": "array", "items": {"$ref": "#/components/schemas/SnowflakeType"}},
 							{"type": "null"}
 						]
-					},
-					"username": {
-						"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
-						"type": ["string", "null"]
 					}
 				},
 				"x-fluxer-experiment": "channel_threads"
