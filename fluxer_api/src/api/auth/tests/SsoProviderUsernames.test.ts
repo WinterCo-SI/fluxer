@@ -259,9 +259,17 @@ describe('Usernames from the SSO provider', () => {
 			);
 			const same = await createBuilder<CurrentUser & {global_name: string | null}>(harness, login.token)
 				.patch('/users/@me')
-				.body({username: 'locked', global_name: 'Locked'})
+				.body({username: 'locked'})
 				.execute();
-			expect(same).toMatchObject({username: 'locked', global_name: 'Locked'});
+			expect(same).toMatchObject({username: 'locked', global_name: 'locked'});
+			const displayName = await createBuilder<{message: string}>(harness, login.token)
+				.patch('/users/@me')
+				.body({global_name: 'Locked'})
+				.expect(403, 'SSO_REQUIRED')
+				.executeWithResponse();
+			expect(displayName.json.message).toBe(
+				'This instance requires single sign-on, so your display name comes from your SSO provider.',
+			);
 		});
 
 		it('lets an admin rename an SSO account until its next sign-in', async () => {
