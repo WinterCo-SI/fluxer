@@ -10,6 +10,7 @@ import {GuildMemberSearchController} from '@app/api/guild/controllers/GuildMembe
 import {GuildRoleController} from '@app/api/guild/controllers/GuildRoleController';
 import {GuildSelfAssignableRoleController} from '@app/api/guild/controllers/GuildSelfAssignableRoleController';
 import {GuildSoundboardController} from '@app/api/guild/controllers/GuildSoundboardController';
+import {GuildSsoController} from '@app/api/guild/controllers/GuildSsoController';
 import {GuildStickerController} from '@app/api/guild/controllers/GuildStickerController';
 import {GuildVisitController} from '@app/api/guild/controllers/GuildVisitController';
 import type {HonoApp} from '@app/api/types/HonoEnv';
@@ -20,6 +21,7 @@ export function GuildController(app: HonoApp) {
 	GuildMemberSearchController(app);
 	GuildRoleController(app);
 	GuildSelfAssignableRoleController(app);
+	GuildSsoController(app);
 	GuildChannelController(app);
 	GuildEmojiController(app);
 	GuildStickerController(app);

@@ -20,7 +20,7 @@ The instance sends email to confirm addresses and reset passwords. Until email w
 
 ## <span id="changing-the-issuer"></span>Single sign-on
 
-People can sign in through your own identity provider, such as Authentik or Keycloak, over OpenID Connect. In the admin panel, open the "Single Sign-On (SSO)" card on the "Instance Config" page, fill in your provider's details, register the "Redirect URI" it shows with your provider and turn on "Enable SSO".
+People can sign in through your own identity provider, such as Authentik or Keycloak, over OpenID Connect or SAML 2.0. In the admin panel, open the "Single Sign-On (SSO)" card on the "Instance Config" page, choose the protocol, fill in your provider's details, register the Redirect URI or SAML SP URLs it shows with your provider and turn on "Enable SSO".
 
 Fluxer needs the issuer URL, and for Microsoft Entra ID that's your tenant's issuer, `https://login.microsoftonline.com/<tenant>/v2.0`.
 
@@ -92,15 +92,23 @@ When an account already has someone's email address, their first SSO sign-in lin
 
 When you change the issuer while accounts are linked to the old one, Fluxer asks whether to move the links. Move them when it's the same provider at a new address, and leave them for a different provider. With rexctl, add `--migrate-identities` or `--no-migrate-identities` to `rexctl config set sso.issuer`.
 
+### SAML 2.0
+
+Choose "SAML 2.0" as the protocol and fill in the Issuer (the IdP Entity ID), the IdP SSO URL (HTTP-Redirect binding) and the IdP certificate in PEM form. Register Fluxer as a service provider at your IdP using the SP Entity ID and ACS URL shown in the admin panel, or import the SP metadata URL. The NameID is the stable account subject; email, username, name and groups are read from common attribute names or the attribute names you set. SAML assertions must be signed and the InResponseTo, audience, recipient and time conditions are checked. Attribute values are mapped the same way as OIDC claims, including "Community Roles From Groups" and the guild SSO access settings below.
+
+### SCIM provisioning
+
+Turn on "Allow the provider to provision users and groups over SCIM" and set a bearer token of at least 32 characters. Give your provider the SCIM base URL shown in the admin panel and the same token. Fluxer serves SCIM 2.0 `/Users` and `/Groups` endpoints: users can be created before their first sign-in, deactivated when the provider disables them, and group memberships become SSO groups for guild role and join rules. Match the SCIM `userName` with the SAML NameID (for example set the SAML NameID source to UPN on the IdP) so provisioned accounts are linked at sign-in.
+
+### Guild SSO access
+
+People with Manage Roles can open a community's "SSO access" settings to map SSO groups to roles. People with Manage Community can set which SSO groups may join through invites and which groups are added to the community automatically at sign-in. Role mappings are applied at every SSO sign-in, SCIM group change, and when someone joins through an invite.
+
 ### Removing someone
 
 An SSO session lasts 30 days.
 
-Someone you turn off at your provider loses access at their next SSO sign-in, or when their sessions are 30 days old. To remove them right away, use "Terminate All Sessions" on their account in the admin panel, or call [Terminate user sessions](/admin-api/users/#terminate-user-sessions) from your offboarding script.
-
-### Limits
-
-Fluxer supports OpenID Connect only, with no SAML and no SCIM. Your provider can't create an account in Fluxer before someone's first sign-in, and removing someone at your provider doesn't delete their Fluxer account.
+Someone you turn off at your provider loses access at their next SSO sign-in, or when their sessions are 30 days old. To remove them right away, use "Terminate All Sessions" on their account in the admin panel, or call [Terminate user sessions](/admin-api/users/#terminate-user-sessions) from your offboarding script. With SCIM, deactivating a user blocks their SSO sign-in until they are reactivated.
 
 ## Lost passwords
 

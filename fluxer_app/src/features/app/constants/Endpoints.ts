@@ -152,6 +152,7 @@ export const Endpoints = {
 	EMOJI_SOURCE: (emojiId: string) => `/emojis/${emojiId}/source`,
 	STICKER_SOURCE: (stickerId: string) => `/stickers/${stickerId}/source`,
 	GUILD_INVITES: (guildId: string) => `/guilds/${guildId}/invites`,
+	GUILD_SSO_CONFIG: (guildId: string) => `/guilds/${guildId}/sso-config`,
 	GUILD_VANITY_URL: (guildId: string) => `/guilds/${guildId}/vanity-url`,
 	GUILD_WEBHOOKS: (guildId: string) => `/guilds/${guildId}/webhooks`,
 	GUILD_AUDIT_LOGS: (guildId: string) => `/guilds/${guildId}/audit-logs`,

@@ -18,6 +18,7 @@ import {
 	type IconWeight,
 	LinkIcon,
 	ProhibitIcon,
+	ShieldCheckIcon,
 	ShieldIcon,
 	SmileyIcon,
 	StickerIcon,
@@ -93,6 +94,11 @@ const BANS_DESCRIPTOR = msg({
 	context: 'community-settings-tab',
 	comment: 'Community settings tab for banned users.',
 });
+const SSO_ACCESS_DESCRIPTOR = msg({
+	message: 'SSO access',
+	context: 'community-settings-tab',
+	comment: 'Community settings tab for binding roles and join rules to SSO groups.',
+});
 
 export type GuildSettingsTabType =
 	| 'overview'
@@ -107,7 +113,8 @@ export type GuildSettingsTabType =
 	| 'discovery'
 	| 'members'
 	| 'invites'
-	| 'bans';
+	| 'bans'
+	| 'sso_access';
 export type GuildSettingsTabCategories =
 	| 'guild_settings'
 	| 'expressions'
@@ -233,6 +240,13 @@ const GUILD_SETTINGS_TABS_DESCRIPTORS: Array<GuildSettingsTabDescriptor> = [
 		label: BANS_DESCRIPTOR,
 		icon: ProhibitIcon,
 		permission: Permissions.BAN_MEMBERS,
+	},
+	{
+		type: 'sso_access',
+		category: 'user_management',
+		label: SSO_ACCESS_DESCRIPTOR,
+		icon: ShieldCheckIcon,
+		permission: [Permissions.MANAGE_ROLES, Permissions.MANAGE_GUILD],
 	},
 ];
 export const GUILD_SETTINGS_LABEL_DESCRIPTOR = msg({

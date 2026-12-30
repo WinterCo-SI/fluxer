@@ -272,6 +272,7 @@ export const ERROR_I18N_MESSAGES = {
 	'bots.bot_is_private': 'This bot is private.',
 	'bots.bot_user_generation_failed': 'Bot user generation failed.',
 	'bots.bot_user_not_found': "Bot user wasn't found.",
+	'bots.message_username_requires_bot': 'Only bots can set a username for a message.',
 	'bots.not_a_bot_application': "This application isn't a bot.",
 	'bots.search_scope_unavailable': 'Bots can only search within a single community or channel.',
 	'calls_and_voice.call_already_exists': 'A call is already in progress in this channel.',

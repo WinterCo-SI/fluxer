@@ -12200,6 +12200,132 @@
 				]
 			}
 		},
+		"/guilds/{guild_id}/sso-config": {
+			"get": {
+				"operationId": "get_guild_sso_config",
+				"tags": ["Guilds"],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildSsoConfigResponse"}}}
+					},
+					"400": {
+						"description": "Bad Request - The request was malformed or contained invalid data",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"401": {
+						"description": "Unauthorized - Authentication is required or the token is invalid",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"403": {
+						"description": "Forbidden - You do not have permission to perform this action",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"429": {
+						"description": "Too Many Requests - You are being rate limited",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ThrottledError"}}},
+						"headers": {
+							"Retry-After": {
+								"description": "Number of seconds to wait before retrying (only on 429)",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Limit": {
+								"description": "The number of requests that can be made in the current window",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "The number of remaining requests that can be made",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Reset": {
+								"description": "Unix timestamp when the rate limit resets",
+								"schema": {"type": "integer"}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal Server Error - An unexpected error occurred",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					}
+				},
+				"summary": "Get guild SSO group configuration",
+				"description": "Returns the SSO group mappings and join rules of the guild. Requires MANAGE_ROLES or MANAGE_GUILD.",
+				"security": [{"botToken": []}, {"sessionToken": []}],
+				"parameters": [
+					{
+						"name": "guild_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the guild"
+					}
+				]
+			},
+			"patch": {
+				"operationId": "update_guild_sso_config",
+				"tags": ["Guilds"],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildSsoConfigResponse"}}}
+					},
+					"400": {
+						"description": "Bad Request - The request was malformed or contained invalid data",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"401": {
+						"description": "Unauthorized - Authentication is required or the token is invalid",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"403": {
+						"description": "Forbidden - You do not have permission to perform this action",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"429": {
+						"description": "Too Many Requests - You are being rate limited",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ThrottledError"}}},
+						"headers": {
+							"Retry-After": {
+								"description": "Number of seconds to wait before retrying (only on 429)",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Limit": {
+								"description": "The number of requests that can be made in the current window",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "The number of remaining requests that can be made",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Reset": {
+								"description": "Unix timestamp when the rate limit resets",
+								"schema": {"type": "integer"}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal Server Error - An unexpected error occurred",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					}
+				},
+				"summary": "Update guild SSO group configuration",
+				"description": "Updates the SSO group mappings and join rules of the guild. Role mappings need MANAGE_ROLES; join rules need MANAGE_GUILD.",
+				"security": [{"botToken": []}, {"sessionToken": []}],
+				"parameters": [
+					{
+						"name": "guild_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the guild"
+					}
+				],
+				"requestBody": {
+					"required": false,
+					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildSsoConfigUpdateRequest"}}}
+				}
+			}
+		},
 		"/guilds/{guild_id}/stickers": {
 			"post": {
 				"operationId": "create_guild_sticker",
@@ -39178,6 +39304,52 @@
 				},
 				"required": ["name", "image"]
 			},
+			"GuildSsoConfigUpdateRequest": {
+				"type": "object",
+				"properties": {
+					"role_mappings": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"$ref": "#/components/schemas/GuildSsoRoleMappingSchemaInput"}
+					},
+					"join_required_groups": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"type": "string", "minLength": 1, "maxLength": 256}
+					},
+					"auto_join_groups": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"type": "string", "minLength": 1, "maxLength": 256}
+					}
+				},
+				"description": "Only the fields sent are changed. role_mappings needs MANAGE_ROLES; the join fields need MANAGE_GUILD"
+			},
+			"GuildSsoConfigResponse": {
+				"type": "object",
+				"properties": {
+					"role_mappings": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"$ref": "#/components/schemas/GuildSsoRoleMappingSchema"},
+						"description": "Roles granted to members whose SSO groups match, synced at every SSO sign-in or SCIM group change"
+					},
+					"join_required_groups": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"type": "string", "minLength": 1, "maxLength": 256},
+						"description": "SSO groups allowed to join this community. Empty allows anyone with an invite"
+					},
+					"auto_join_groups": {
+						"maxItems": 100,
+						"type": "array",
+						"items": {"type": "string", "minLength": 1, "maxLength": 256},
+						"description": "SSO groups whose members are added to this community automatically"
+					}
+				},
+				"required": ["role_mappings", "join_required_groups", "auto_join_groups"],
+				"additionalProperties": false
+			},
 			"GuildSoundboardSoundUpdateRequest": {
 				"type": "object",
 				"properties": {
@@ -41539,7 +41711,11 @@
 							{"type": "null"}
 						]
 					},
-					"tts": {"description": "Whether this is a text-to-speech message", "type": "boolean"}
+					"tts": {"description": "Whether this is a text-to-speech message", "type": "boolean"},
+					"username": {
+						"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
+						"type": ["string", "null"]
+					}
 				}
 			},
 			"ChannelInviteCreateRequest": {
@@ -47201,6 +47377,10 @@
 									{"maxItems": 3, "type": "array", "items": {"$ref": "#/components/schemas/SnowflakeType"}},
 									{"type": "null"}
 								]
+							},
+							"username": {
+								"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
+								"type": ["string", "null"]
 							}
 						},
 						"description": "The first message of the post",
@@ -47274,6 +47454,10 @@
 							{"maxItems": 3, "type": "array", "items": {"$ref": "#/components/schemas/SnowflakeType"}},
 							{"type": "null"}
 						]
+					},
+					"username": {
+						"description": "Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.",
+						"type": ["string", "null"]
 					}
 				},
 				"x-fluxer-experiment": "channel_threads"
@@ -48900,6 +49084,39 @@
 				},
 				"required": ["id", "description"],
 				"additionalProperties": false
+			},
+			"GuildSsoRoleMappingSchema": {
+				"type": "object",
+				"properties": {
+					"group": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 256,
+						"description": "SSO group name as the identity provider sends it"
+					},
+					"role_id": {
+						"description": "Role in this community granted while the member is in the group",
+						"$ref": "#/components/schemas/SnowflakeStringType"
+					}
+				},
+				"required": ["group", "role_id"],
+				"additionalProperties": false
+			},
+			"GuildSsoRoleMappingSchemaInput": {
+				"type": "object",
+				"properties": {
+					"group": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 256,
+						"description": "SSO group name as the identity provider sends it"
+					},
+					"role_id": {
+						"description": "Role in this community granted while the member is in the group",
+						"$ref": "#/components/schemas/SnowflakeStringType"
+					}
+				},
+				"required": ["group", "role_id"]
 			},
 			"GuildStickerWithUserResponse": {
 				"type": "object",

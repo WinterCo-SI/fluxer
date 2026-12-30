@@ -21418,6 +21418,43 @@
 					"sso": {
 						"type": "object",
 						"properties": {
+							"protocol": {
+								"type": "string",
+								"enum": ["oidc", "saml"],
+								"description": "Which protocol people use to sign in: OpenID Connect or SAML 2.0 with the provider as the IdP"
+							},
+							"saml_idp_sso_url": {
+								"nullable": true,
+								"description": "SAML IdP single sign-on URL (HTTP-Redirect binding)",
+								"type": "string"
+							},
+							"saml_idp_certificate": {
+								"nullable": true,
+								"description": "PEM certificate that verifies the IdP signatures",
+								"type": "string"
+							},
+							"saml_sp_entity_id": {
+								"type": "string",
+								"description": "Entity ID Fluxer uses as the SAML service provider"
+							},
+							"saml_sp_acs_url": {
+								"type": "string",
+								"description": "Assertion consumer service URL to register with the SAML IdP"
+							},
+							"saml_sp_metadata_url": {
+								"type": "string",
+								"description": "URL of the Fluxer SAML service provider metadata"
+							},
+							"saml_email_attribute": {"nullable": true, "type": "string"},
+							"saml_name_attribute": {"nullable": true, "type": "string"},
+							"saml_username_attribute": {"nullable": true, "type": "string"},
+							"saml_groups_attribute": {"nullable": true, "type": "string"},
+							"scim_enabled": {
+								"type": "boolean",
+								"description": "Whether the provider can provision accounts and groups over SCIM"
+							},
+							"scim_token_set": {"type": "boolean"},
+							"scim_base_url": {"type": "string", "description": "SCIM 2.0 base URL to register with the provider"},
 							"enabled": {"type": "boolean"},
 							"enforced": {"type": "boolean"},
 							"display_name": {"nullable": true, "type": "string"},
@@ -21478,6 +21515,19 @@
 							}
 						},
 						"required": [
+							"protocol",
+							"saml_idp_sso_url",
+							"saml_idp_certificate",
+							"saml_sp_entity_id",
+							"saml_sp_acs_url",
+							"saml_sp_metadata_url",
+							"saml_email_attribute",
+							"saml_name_attribute",
+							"saml_username_attribute",
+							"saml_groups_attribute",
+							"scim_enabled",
+							"scim_token_set",
+							"scim_base_url",
 							"enabled",
 							"enforced",
 							"display_name",
@@ -22414,6 +22464,60 @@
 							"username_from_provider": {
 								"description": "On username instances, each SSO sign-in sets the username from the provider and people can't change it in Fluxer",
 								"type": "boolean"
+							},
+							"protocol": {
+								"type": "string",
+								"enum": ["oidc", "saml"],
+								"description": "Which protocol people use to sign in: OpenID Connect or SAML 2.0 with the provider as the IdP"
+							},
+							"saml_idp_sso_url": {
+								"description": "SAML IdP single sign-on URL, or empty to clear it",
+								"nullable": true,
+								"type": "string"
+							},
+							"saml_idp_certificate": {
+								"description": "PEM certificate of the SAML IdP",
+								"nullable": true,
+								"type": "string",
+								"maxLength": 16384
+							},
+							"saml_sp_entity_id": {
+								"description": "Entity ID of Fluxer as service provider",
+								"nullable": true,
+								"type": "string",
+								"maxLength": 1024
+							},
+							"saml_email_attribute": {
+								"nullable": true,
+								"type": "string",
+								"maxLength": 512,
+								"description": "Name of the SAML attribute that carries this value, or empty for the default"
+							},
+							"saml_name_attribute": {
+								"nullable": true,
+								"type": "string",
+								"maxLength": 512,
+								"description": "Name of the SAML attribute that carries this value, or empty for the default"
+							},
+							"saml_username_attribute": {
+								"nullable": true,
+								"type": "string",
+								"maxLength": 512,
+								"description": "Name of the SAML attribute that carries this value, or empty for the default"
+							},
+							"saml_groups_attribute": {
+								"nullable": true,
+								"type": "string",
+								"maxLength": 512,
+								"description": "Name of the SAML attribute that carries this value, or empty for the default"
+							},
+							"scim_enabled": {"type": "boolean"},
+							"scim_token": {
+								"nullable": true,
+								"type": "string",
+								"minLength": 32,
+								"maxLength": 256,
+								"description": "Bearer token the provider sends to the SCIM endpoint. It is stored hashed and never shown again"
 							},
 							"groups_claim": {
 								"nullable": true,

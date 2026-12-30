@@ -1056,6 +1056,69 @@
     "nullable": true
   },
   {
+    "key": "sso.protocol",
+    "type": "string",
+    "help": "Which protocol people use to sign in: OpenID Connect or SAML 2.0 with the provider as the IdP",
+    "options": [
+      "oidc",
+      "saml"
+    ]
+  },
+  {
+    "key": "sso.saml_email_attribute",
+    "type": "string",
+    "help": "Name of the SAML attribute that carries the email, or empty for the default",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_groups_attribute",
+    "type": "string",
+    "help": "Name of the SAML attribute that carries the groups, or empty for the default",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_idp_certificate",
+    "type": "string",
+    "help": "PEM certificate that verifies the SAML IdP signatures",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_idp_sso_url",
+    "type": "string",
+    "help": "SAML IdP single sign-on URL (HTTP-Redirect binding)",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_name_attribute",
+    "type": "string",
+    "help": "Name of the SAML attribute that carries the display name, or empty for the default",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_sp_entity_id",
+    "type": "string",
+    "help": "Entity ID Fluxer uses as the SAML service provider, or empty to derive it from the public API URL",
+    "nullable": true
+  },
+  {
+    "key": "sso.saml_username_attribute",
+    "type": "string",
+    "help": "Name of the SAML attribute that carries the username, or empty for the default",
+    "nullable": true
+  },
+  {
+    "key": "sso.scim_enabled",
+    "type": "boolean",
+    "help": "Whether the provider can provision accounts and groups over SCIM"
+  },
+  {
+    "key": "sso.scim_token",
+    "type": "secret",
+    "help": "Bearer token the provider sends to the SCIM endpoint",
+    "secret_set": "sso.scim_token_set",
+    "nullable": true
+  },
+  {
     "key": "sso.scope",
     "type": "string",
     "help": "Space-separated scopes that Fluxer asks the provider for, or empty for openid email profile",

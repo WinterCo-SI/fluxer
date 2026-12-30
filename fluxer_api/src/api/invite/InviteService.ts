@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {ApiContext} from '@app/api/ApiContext';
+import {SsoGroupRepository} from '@app/api/auth/services/SsoGroupRepository';
 import {
 	type ChannelID,
 	createInviteCode,
+	createRoleID,
 	type GuildID,
 	type InviteCode,
 	type UserID,
@@ -107,6 +109,8 @@ interface ReusableInviteCriteria {
 }
 
 export class InviteService {
+	private readonly ssoGroupRepository = new SsoGroupRepository();
+
 	constructor(
 		private readonly apiContext: ApiContext,
 		private inviteRepository: InviteRepository,
@@ -347,6 +351,20 @@ export class InviteService {
 		);
 		if (invite.temporary) {
 			await this.apiContext.services.gateway.addTemporaryGuild({userId, guildId});
+		}
+		const ssoConfig = await this.ssoGroupRepository.getGuildConfig(guildId);
+		if (ssoConfig.roleMappings.length > 0) {
+			const groups = await this.ssoGroupRepository.getEffectiveGroups(userId);
+			await this.guildService.members.systemSyncManagedRoles({
+				targetId: userId,
+				guildId,
+				managedRoleIds: new Set(ssoConfig.roleMappings.map(({roleId}) => createRoleID(BigInt(roleId)))),
+				grantedRoleIds: new Set(
+					ssoConfig.roleMappings.filter(({group}) => groups.has(group)).map(({roleId}) => createRoleID(BigInt(roleId))),
+				),
+				recordAudit: true,
+				requestCache,
+			});
 		}
 		return this.completeInviteUse(reservedInvite, {deleteWhenExhausted: !isVanityInvite});
 	}

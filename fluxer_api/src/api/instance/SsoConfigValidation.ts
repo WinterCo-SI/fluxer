@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {X509Certificate} from 'node:crypto';
 import {domainToASCII} from 'node:url';
 import {tryDiscoverOidcProviderMetadata} from '@app/api/auth/services/SsoUtils';
 import {Config} from '@app/api/Config';
+import {EMPTY_SSO_SAML_CONFIG, type SsoProtocol, type SsoSamlConfig} from '@app/api/instance/InstanceConfigRepository';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import {InputValidationError} from '@fluxer/errors/src/domains/core/InputValidationError';
 import {InstanceConfigResponse} from '@fluxer/schema/src/domains/admin/AdminSchemas';
@@ -20,6 +22,8 @@ interface SsoConfigValidationInput {
 	jwksUrl: string | null;
 	clientId: string | null;
 	allowedEmailDomains: Array<string>;
+	protocol?: SsoProtocol;
+	saml?: SsoSamlConfig;
 }
 
 interface NormalizedSsoConfigValidationResult extends SsoConfigValidationInput {
@@ -88,6 +92,19 @@ function throwInvalidDomain(field: string, domain: string): never {
 
 export function deriveSsoRedirectUri(webAppEndpoint: string): string {
 	return `${webAppEndpoint.replace(/\/+$/, '')}/auth/sso/callback`;
+}
+
+export function deriveSamlServiceProviderUrls(
+	apiPublicEndpoint: string,
+	overrideEntityId: string | null,
+): {spEntityId: string; acsUrl: string; metadataUrl: string} {
+	const base = apiPublicEndpoint.replace(/\/+$/, '');
+	const metadataUrl = `${base}/auth/sso/saml/metadata`;
+	return {
+		spEntityId: overrideEntityId ?? metadataUrl,
+		acsUrl: `${base}/auth/sso/saml/acs`,
+		metadataUrl,
+	};
 }
 
 export function isTestSsoProvider(
@@ -217,10 +234,48 @@ function resolveSsoReadiness(config: SsoConfigValidationInput, isTestProvider: b
 	if (!config.enabled) {
 		return false;
 	}
+	if (config.protocol === 'saml') {
+		return Boolean(config.issuer && config.saml?.idpSsoUrl && config.saml.idpCertificate);
+	}
 	return Boolean(config.clientId) && (isTestProvider || Boolean(config.issuer));
 }
 
+function normalizeSamlCertificate(raw: string | null): string | null {
+	const normalized = normalizeOptionalSsoString(raw);
+	if (!normalized) return null;
+	try {
+		new X509Certificate(normalized);
+	} catch {
+		throw InputValidationError.fromCode('saml.idp_certificate', ValidationErrorCodes.INVALID_FORMAT);
+	}
+	return normalized;
+}
+
+async function normalizeSamlConfig(
+	config: SsoSamlConfig,
+	protocol: SsoProtocol,
+	skipUrlValidation: boolean,
+): Promise<SsoSamlConfig> {
+	const normalized = {
+		...config,
+		idpSsoUrl: normalizeOptionalSsoString(config.idpSsoUrl),
+		idpCertificate: normalizeSamlCertificate(config.idpCertificate),
+		spEntityId: normalizeOptionalSsoString(config.spEntityId),
+		emailAttribute: normalizeOptionalSsoString(config.emailAttribute),
+		nameAttribute: normalizeOptionalSsoString(config.nameAttribute),
+		usernameAttribute: normalizeOptionalSsoString(config.usernameAttribute),
+		groupsAttribute: normalizeOptionalSsoString(config.groupsAttribute),
+	};
+	if (protocol === 'saml' && normalized.idpSsoUrl && !skipUrlValidation) {
+		normalized.idpSsoUrl = await validateSsoPublicOutboundUrl(normalized.idpSsoUrl, 'saml.idp_sso_url');
+	}
+	return normalized;
+}
+
 async function providerUnreachable(config: SsoConfigValidationInput): Promise<boolean> {
+	if (config.protocol === 'saml') {
+		return false;
+	}
 	const reliesOnIssuer = !config.authorizationUrl || !config.tokenUrl || (!config.jwksUrl && !config.userInfoUrl);
 	if (!config.issuer || !reliesOnIssuer) {
 		return false;
@@ -239,8 +294,11 @@ export async function normalizeAndValidateSsoConfig(
 	config: SsoConfigValidationInput,
 	options: {testModeEnabled: boolean},
 ): Promise<NormalizedSsoConfigValidationResult> {
+	const protocol = config.protocol ?? 'oidc';
 	const baseConfig = {
 		...config,
+		protocol,
+		saml: config.saml ?? EMPTY_SSO_SAML_CONFIG,
 		issuer: normalizeOptionalSsoString(config.issuer),
 		authorizationUrl: normalizeOptionalSsoString(config.authorizationUrl),
 		tokenUrl: normalizeOptionalSsoString(config.tokenUrl),
@@ -253,7 +311,10 @@ export async function normalizeAndValidateSsoConfig(
 	const skipUrlValidation = isTestProvider || !baseConfig.enabled;
 	const normalized: SsoConfigValidationInput = {
 		...baseConfig,
-		issuer: await normalizeOptionalSsoUrl(baseConfig.issuer, 'issuer', skipUrlValidation),
+		issuer:
+			protocol === 'saml'
+				? baseConfig.issuer
+				: await normalizeOptionalSsoUrl(baseConfig.issuer, 'issuer', skipUrlValidation),
 		authorizationUrl: await normalizeOptionalSsoUrl(
 			baseConfig.authorizationUrl,
 			'authorization_url',
@@ -262,6 +323,7 @@ export async function normalizeAndValidateSsoConfig(
 		tokenUrl: await normalizeOptionalSsoUrl(baseConfig.tokenUrl, 'token_url', skipUrlValidation),
 		userInfoUrl: await normalizeOptionalSsoUrl(baseConfig.userInfoUrl, 'userinfo_url', skipUrlValidation),
 		jwksUrl: await normalizeOptionalSsoUrl(baseConfig.jwksUrl, 'jwks_url', skipUrlValidation),
+		saml: await normalizeSamlConfig(baseConfig.saml, protocol, skipUrlValidation),
 	};
 	if (normalized.enabled && !isTestProvider && !normalized.issuer) {
 		throw InputValidationError.fromCode('issuer', ValidationErrorCodes.SSO_ISSUER_REQUIRED);

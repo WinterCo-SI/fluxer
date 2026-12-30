@@ -32,9 +32,11 @@ import {
 	REGISTRATION_PENDING_APPROVAL_TRAIT,
 	REGISTRATION_REJECTED_TRAIT,
 	type SsoGroupRoleMapping,
+	type SsoSamlConfig,
 } from '@app/api/instance/InstanceConfigRepository';
 import {clearUsedSetupToken} from '@app/api/instance/SetupToken';
 import {
+	deriveSamlServiceProviderUrls,
 	deriveSsoRedirectUri,
 	normalizeAndValidateSsoConfig,
 	normalizeSsoButtonLabel,
@@ -314,8 +316,22 @@ async function buildInstanceConfigResponse(warnings: Array<string> = []): Promis
 		instanceConfigRepository.getDistributionPricingConfig(),
 		instanceConfigRepository.getConnectionProviders(),
 	]);
+	const samlSp = deriveSamlServiceProviderUrls(Config.endpoints.apiPublic, ssoConfig.saml.spEntityId);
 	return {
 		sso: {
+			protocol: ssoConfig.protocol,
+			saml_idp_sso_url: ssoConfig.saml.idpSsoUrl,
+			saml_idp_certificate: ssoConfig.saml.idpCertificate,
+			saml_sp_entity_id: samlSp.spEntityId,
+			saml_sp_acs_url: samlSp.acsUrl,
+			saml_sp_metadata_url: samlSp.metadataUrl,
+			saml_email_attribute: ssoConfig.saml.emailAttribute,
+			saml_name_attribute: ssoConfig.saml.nameAttribute,
+			saml_username_attribute: ssoConfig.saml.usernameAttribute,
+			saml_groups_attribute: ssoConfig.saml.groupsAttribute,
+			scim_enabled: ssoConfig.scimEnabled,
+			scim_token_set: ssoConfig.scimTokenSet,
+			scim_base_url: `${Config.endpoints.apiPublic.replace(/\/+$/, '')}/scim/v2`,
 			enabled: ssoConfig.enabled,
 			enforced: ssoConfig.enforced,
 			display_name: ssoConfig.displayName,
@@ -916,6 +932,25 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 			const suppliedButtonLabel = readOptionalField(sso, 'button_label');
 			const buttonLabel = suppliedButtonLabel === undefined ? undefined : normalizeSsoButtonLabel(suppliedButtonLabel);
 			const current = await instanceConfigRepository.getSsoConfig({includeSecret: true});
+			const samlPatch: Partial<SsoSamlConfig> = {
+				idpSsoUrl: readOptionalField(sso, 'saml_idp_sso_url'),
+				idpCertificate: readOptionalField(sso, 'saml_idp_certificate'),
+				spEntityId: readOptionalField(sso, 'saml_sp_entity_id'),
+				emailAttribute: readOptionalField(sso, 'saml_email_attribute'),
+				nameAttribute: readOptionalField(sso, 'saml_name_attribute'),
+				usernameAttribute: readOptionalField(sso, 'saml_username_attribute'),
+				groupsAttribute: readOptionalField(sso, 'saml_groups_attribute'),
+			};
+			const samlSupplied = Object.values(samlPatch).some((value) => value !== undefined);
+			const nextSaml: SsoSamlConfig = {
+				idpSsoUrl: mergeOptionalField(current.saml.idpSsoUrl, samlPatch.idpSsoUrl),
+				idpCertificate: mergeOptionalField(current.saml.idpCertificate, samlPatch.idpCertificate),
+				spEntityId: mergeOptionalField(current.saml.spEntityId, samlPatch.spEntityId),
+				emailAttribute: mergeOptionalField(current.saml.emailAttribute, samlPatch.emailAttribute),
+				nameAttribute: mergeOptionalField(current.saml.nameAttribute, samlPatch.nameAttribute),
+				usernameAttribute: mergeOptionalField(current.saml.usernameAttribute, samlPatch.usernameAttribute),
+				groupsAttribute: mergeOptionalField(current.saml.groupsAttribute, samlPatch.groupsAttribute),
+			};
 			const next = {
 				enabled: mergeOptionalField(current.enabled, readOptionalField(sso, 'enabled')),
 				enforced: mergeOptionalField(current.enforced, readOptionalField(sso, 'enforced')),
@@ -929,6 +964,8 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 				scope: mergeOptionalField(current.scope, readOptionalField(sso, 'scope')),
 				allowedEmailDomains: mergeOptionalField(current.allowedEmailDomains, readOptionalField(sso, 'allowed_domains')),
 				autoProvision: mergeOptionalField(current.autoProvision, readOptionalField(sso, 'auto_provision')),
+				protocol: mergeOptionalField(current.protocol, readOptionalField(sso, 'protocol')),
+				saml: nextSaml,
 			};
 			const validated = await normalizeAndValidateSsoConfig(next, {
 				testModeEnabled: Config.dev.testModeEnabled,
@@ -960,6 +997,10 @@ const INSTANCE_CONFIG_SECTION_APPLIERS = {
 				groupRoleMappings: await validateSsoGroupRoleMappings(readOptionalField(sso, 'group_role_mappings')),
 				sessionLifetimeMode: readOptionalField(sso, 'session_lifetime_mode'),
 				sessionLifetimeDays: readOptionalField(sso, 'session_lifetime_days'),
+				protocol: supplied('protocol', validated.protocol),
+				saml: samlSupplied ? validated.saml : undefined,
+				scimEnabled: readOptionalField(sso, 'scim_enabled'),
+				scimToken: readOptionalField(sso, 'scim_token'),
 			});
 			if (moveIdentities) {
 				await migrateSsoIdentities(ctx, ssoProviderIdOf(current), ssoProviderIdOf(validated));

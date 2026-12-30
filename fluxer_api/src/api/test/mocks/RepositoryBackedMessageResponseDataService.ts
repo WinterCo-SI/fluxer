@@ -365,7 +365,11 @@ export class RepositoryBackedMessageResponseDataService extends MessageResponseD
 
 	private async resolveAuthor(message: Message): Promise<UserPartialResponse> {
 		if (message.authorId) {
-			return this.resolveUserPartial(message.authorId);
+			const author = await this.resolveUserPartial(message.authorId);
+			if (message.webhookId === null && message.webhookName !== null) {
+				return {...author, username: message.webhookName, global_name: null};
+			}
+			return author;
 		}
 		return {
 			id: message.webhookId?.toString() ?? '0',

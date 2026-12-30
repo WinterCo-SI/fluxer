@@ -36,6 +36,8 @@ import {isJsonRecord} from '@app/api/utils/JsonBoundaryUtils';
 import {requireRequestClientIp} from '@app/api/utils/RequestClientIp';
 import {requireRequestJsonBody} from '@app/api/utils/RequestJsonBody';
 import {Validator} from '@app/api/Validator';
+import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
+import {InputValidationError} from '@fluxer/errors/src/domains/core/InputValidationError';
 import {
 	AuthLoginResponse,
 	AuthorizeIpRequest,
@@ -147,6 +149,47 @@ export function AuthController(app: HonoApp) {
 			return ctx.json(result);
 		},
 	);
+	app.get('/auth/sso/saml/redirect', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+		const state = ctx.req.query('state') ?? '';
+		if (!state) {
+			throw InputValidationError.fromCode('state', ValidationErrorCodes.INVALID_OR_EXPIRED_SSO_STATE);
+		}
+		const target = await ctx.get('ssoService').getSamlRedirectTarget(state);
+		return ctx.redirect(target, 302);
+	});
+	app.get('/auth/sso/saml/metadata', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+		const metadata = await ctx.get('ssoService').getSamlMetadata();
+		return ctx.body(metadata, 200, {'Content-Type': 'application/samlmetadata+xml; charset=utf-8'});
+	});
+	app.post('/auth/sso/saml/acs', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_COMPLETE), async (ctx) => {
+		const form = await ctx.req.parseBody();
+		const samlResponse = typeof form['SAMLResponse'] === 'string' ? form['SAMLResponse'] : '';
+		const relayState = typeof form['RelayState'] === 'string' ? form['RelayState'] : '';
+		const webApp = ctx.get('apiContext').services.config.endpoints.webApp.replace(/\/+$/, '');
+		const callback = new URL(`${webApp}/auth/sso/callback`);
+		if (!samlResponse || !relayState) {
+			callback.searchParams.set('error', 'server_error');
+			callback.searchParams.set('error_description', 'Missing SAML response');
+			return ctx.redirect(callback.toString(), 303);
+		}
+		try {
+			const {code, state} = await ctx.get('ssoService').completeSamlAssertion({
+				samlResponse,
+				relayState,
+				request: ctx.req.raw,
+				requestCache: ctx.get('requestCache'),
+				clientIp: requireRequestClientIp(ctx),
+			});
+			callback.searchParams.set('code', code);
+			callback.searchParams.set('state', state);
+			return ctx.redirect(callback.toString(), 303);
+		} catch (error) {
+			callback.searchParams.set('error', 'server_error');
+			callback.searchParams.set('error_description', error instanceof Error ? error.message : 'SAML sign-in failed');
+			callback.searchParams.set('state', relayState);
+			return ctx.redirect(callback.toString(), 303);
+		}
+	});
 	app.post(
 		'/auth/sso/complete',
 		RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_COMPLETE),
