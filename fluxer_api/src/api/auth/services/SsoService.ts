@@ -983,16 +983,15 @@ export class SsoService {
 		const guildIds = await this.ssoGroupRepository.findGuildIdsForGroups(lookupGroups);
 		for (const guildId of guildIds) {
 			const config = await this.ssoGroupRepository.getGuildConfig(guildId);
-			const autoJoin =
-				config.autoJoinGroups.some((group) => groups.has(group)) &&
-				!(await this.guildRepository.getMember(guildId, user.id));
-			if (autoJoin) {
+			const inAutoJoinGroup = config.autoJoinGroups.some((group) => groups.has(group));
+			const existing = await this.guildRepository.getMember(guildId, user.id);
+			if (inAutoJoinGroup && !existing) {
 				try {
 					await this.guildMemberService.addUserToGuild({
 						userId: user.id,
 						guildId,
 						sendJoinMessage: true,
-						joinSourceType: JoinSourceTypes.ADMIN_FORCE_ADD,
+						joinSourceType: JoinSourceTypes.SSO_GROUP,
 						requestCache,
 					});
 				} catch (error) {
@@ -1001,6 +1000,16 @@ export class SsoService {
 						'Failed to auto-join guild from SSO group',
 					);
 				}
+			} else if (!inAutoJoinGroup && existing?.joinSourceType === JoinSourceTypes.SSO_GROUP) {
+				try {
+					await this.guildMemberService.removeMemberAsSystem({targetId: user.id, guildId});
+				} catch (error) {
+					getLogger().warn(
+						{error, user_id: user.id.toString(), guild_id: guildId.toString()},
+						'Failed to remove member who left every auto-join SSO group',
+					);
+				}
+				continue;
 			}
 			if (config.roleMappings.length === 0) continue;
 			const member = await this.guildRepository.getMember(guildId, user.id);

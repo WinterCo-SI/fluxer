@@ -53,6 +53,11 @@ const PLATFORM_ADMIN_DESCRIPTOR = msg({
 	message: 'Platform admin',
 	comment: 'Join source label on the community members page. Shown when a platform admin force-added the member.',
 });
+const SSO_GROUP_DESCRIPTOR = msg({
+	message: 'SSO group',
+	comment:
+		'Join source label on the community members page. Shown when the member was added automatically because they are in an SSO group.',
+});
 const DISCOVERY_DESCRIPTOR = msg({
 	message: 'Explore',
 	comment: 'Join source label on the community members page. Shown when the member found the community in Explore.',
@@ -128,6 +133,8 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 					return i18n._(PLATFORM_ADMIN_DESCRIPTOR);
 				case JoinSourceTypes.DISCOVERY:
 					return i18n._(DISCOVERY_DESCRIPTOR);
+				case JoinSourceTypes.SSO_GROUP:
+					return i18n._(SSO_GROUP_DESCRIPTOR);
 				default:
 					return i18n._(INVITE_2_DESCRIPTOR);
 			}
