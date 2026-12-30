@@ -19,6 +19,7 @@ import {
 	createRole,
 	getChannel,
 	getMember,
+	updateRolePositions,
 } from '@app/api/guild/tests/GuildTestUtils';
 import {getInstanceConfigRepository, getUserRepository} from '@app/api/middleware/ServiceSingletons';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
@@ -86,47 +87,83 @@ describe('Guild SSO group configuration', () => {
 		return {userId: login.user_id, token: login.token};
 	}
 
-	it('lets owners configure mappings and requires the matching permission', async () => {
+	async function setRoleGroups(token: string, roleId: string, groups: Array<string>, status = 200) {
+		return createBuilder<{groups: Array<string>}>(harness, token)
+			.put(`/guilds/${guildId}/roles/${roleId}/sso-groups`)
+			.body({groups})
+			.expect(status)
+			.execute();
+	}
+
+	it('binds SSO groups per role only for members who can manage that role', async () => {
 		const member = await createTestAccount(harness);
 		await acceptInvite(harness, member.token, inviteCode);
 
-		const updated = await createBuilder<{role_mappings: Array<{group: string; role_id: string}>}>(harness, owner.token)
-			.patch(`/guilds/${guildId}/sso-config`)
-			.body({role_mappings: [{group: 'staff', role_id: staffRole}]})
+		const updated = await setRoleGroups(owner.token, staffRole, ['staff', ' staff ', 'leads']);
+		expect(updated.groups).toEqual(['leads', 'staff']);
+		const config = await createBuilder<{role_mappings: Array<{group: string; role_id: string}>}>(harness, owner.token)
+			.get(`/guilds/${guildId}/sso-config`)
 			.expect(200)
 			.execute();
-		expect(updated.role_mappings).toEqual([{group: 'staff', role_id: staffRole}]);
+		expect(config.role_mappings).toEqual(
+			expect.arrayContaining([
+				{group: 'staff', role_id: staffRole},
+				{group: 'leads', role_id: staffRole},
+			]),
+		);
 
-		await createBuilder(harness, member.token)
-			.patch(`/guilds/${guildId}/sso-config`)
-			.body({role_mappings: [{group: 'staff', role_id: staffRole}]})
-			.expect(403)
-			.execute();
+		await setRoleGroups(member.token, staffRole, [], 403);
 
 		const roleAdminRole = await createRole(harness, owner.token, guildId, {
 			name: 'Role Admin',
 			permissions: Permissions.MANAGE_ROLES.toString(),
 		});
 		await addMemberRole(harness, owner.token, guildId, member.userId, roleAdminRole.id);
-		await createBuilder(harness, member.token)
-			.patch(`/guilds/${guildId}/sso-config`)
-			.body({role_mappings: []})
+		await updateRolePositions(harness, owner.token, guildId, [
+			{id: roleAdminRole.id, position: 1},
+			{id: staffRole, position: 2},
+		]);
+		await createBuilder<{groups: Array<string>}>(harness, member.token)
+			.get(`/guilds/${guildId}/roles/${staffRole}/sso-groups`)
 			.expect(200)
 			.execute();
+		await setRoleGroups(member.token, staffRole, ['staff'], 403);
+		await setRoleGroups(member.token, roleAdminRole.id, ['admins'], 403);
+
+		await updateRolePositions(harness, owner.token, guildId, [
+			{id: staffRole, position: 1},
+			{id: roleAdminRole.id, position: 2},
+		]);
+		expect((await setRoleGroups(member.token, staffRole, ['staff'])).groups).toEqual(['staff']);
+		await setRoleGroups(member.token, guildId, ['staff'], 404);
+
 		await createBuilder(harness, member.token)
 			.patch(`/guilds/${guildId}/sso-config`)
 			.body({join_required_groups: ['staff']})
 			.expect(403)
 			.execute();
+		const ignored = await createBuilder<{role_mappings: Array<{group: string; role_id: string}>}>(harness, owner.token)
+			.patch(`/guilds/${guildId}/sso-config`)
+			.body({role_mappings: []})
+			.expect(200)
+			.execute();
+		expect(ignored.role_mappings).toEqual([{group: 'staff', role_id: staffRole}]);
+
+		const catalog = await createBuilder<{groups: Array<{name: string; member_count: number | null; source: string}>}>(
+			harness,
+			member.token,
+		)
+			.get(`/guilds/${guildId}/sso-groups`)
+			.expect(200)
+			.execute();
+		expect(catalog.groups).toEqual([{name: 'staff', member_count: null, source: 'configured'}]);
 	});
 
 	it('auto-joins and grants mapped roles from SSO groups', async () => {
+		await setRoleGroups(owner.token, staffRole, ['staff']);
 		await createBuilder(harness, owner.token)
 			.patch(`/guilds/${guildId}/sso-config`)
-			.body({
-				role_mappings: [{group: 'staff', role_id: staffRole}],
-				auto_join_groups: ['staff'],
-			})
+			.body({auto_join_groups: ['staff']})
 			.expect(200)
 			.execute();
 
@@ -136,12 +173,10 @@ describe('Guild SSO group configuration', () => {
 	});
 
 	it('restricts joining through invites to members of allowed SSO groups', async () => {
+		await setRoleGroups(owner.token, staffRole, ['staff']);
 		await createBuilder(harness, owner.token)
 			.patch(`/guilds/${guildId}/sso-config`)
-			.body({
-				role_mappings: [{group: 'staff', role_id: staffRole}],
-				join_required_groups: ['staff'],
-			})
+			.body({join_required_groups: ['staff']})
 			.expect(200)
 			.execute();
 

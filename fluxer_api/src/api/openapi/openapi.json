@@ -11790,6 +11790,146 @@
 				]
 			}
 		},
+		"/guilds/{guild_id}/roles/{role_id}/sso-groups": {
+			"get": {
+				"operationId": "get_guild_role_sso_groups",
+				"tags": ["Guilds"],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildRoleSsoGroupsResponse"}}}
+					},
+					"400": {
+						"description": "Bad Request - The request was malformed or contained invalid data",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"401": {
+						"description": "Unauthorized - Authentication is required or the token is invalid",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"403": {
+						"description": "Forbidden - You do not have permission to perform this action",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"429": {
+						"description": "Too Many Requests - You are being rate limited",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ThrottledError"}}},
+						"headers": {
+							"Retry-After": {
+								"description": "Number of seconds to wait before retrying (only on 429)",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Limit": {
+								"description": "The number of requests that can be made in the current window",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "The number of remaining requests that can be made",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Reset": {
+								"description": "Unix timestamp when the rate limit resets",
+								"schema": {"type": "integer"}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal Server Error - An unexpected error occurred",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					}
+				},
+				"summary": "Get SSO groups bound to a role",
+				"description": "Returns the SSO groups whose members get the role. Requires MANAGE_ROLES.",
+				"security": [{"botToken": []}, {"sessionToken": []}],
+				"parameters": [
+					{
+						"name": "guild_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the guild"
+					},
+					{
+						"name": "role_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the role", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the role"
+					}
+				]
+			},
+			"put": {
+				"operationId": "update_guild_role_sso_groups",
+				"tags": ["Guilds"],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildRoleSsoGroupsResponse"}}}
+					},
+					"400": {
+						"description": "Bad Request - The request was malformed or contained invalid data",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"401": {
+						"description": "Unauthorized - Authentication is required or the token is invalid",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"403": {
+						"description": "Forbidden - You do not have permission to perform this action",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"429": {
+						"description": "Too Many Requests - You are being rate limited",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ThrottledError"}}},
+						"headers": {
+							"Retry-After": {
+								"description": "Number of seconds to wait before retrying (only on 429)",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Limit": {
+								"description": "The number of requests that can be made in the current window",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "The number of remaining requests that can be made",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Reset": {
+								"description": "Unix timestamp when the rate limit resets",
+								"schema": {"type": "integer"}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal Server Error - An unexpected error occurred",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					}
+				},
+				"summary": "Set SSO groups bound to a role",
+				"description": "Replaces the SSO groups whose members get the role. Members of newly bound groups that SCIM already pushed get the role right away; others at their next SSO sign-in. Requires MANAGE_ROLES and a highest role above the target role, unless the user owns the guild.",
+				"security": [{"botToken": []}, {"sessionToken": []}],
+				"parameters": [
+					{
+						"name": "guild_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the guild"
+					},
+					{
+						"name": "role_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the role", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the role"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildRoleSsoGroupsUpdateRequest"}}}
+				}
+			}
+		},
 		"/guilds/{guild_id}/self-assignable-roles": {
 			"put": {
 				"operationId": "update_guild_self_assignable_roles",
@@ -12308,8 +12448,8 @@
 						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
 					}
 				},
-				"summary": "Update guild SSO group configuration",
-				"description": "Updates the SSO group mappings and join rules of the guild. Role mappings need MANAGE_ROLES; join rules need MANAGE_GUILD.",
+				"summary": "Update guild SSO join rules",
+				"description": "Updates which SSO groups may join the guild and which are added automatically. Requires MANAGE_GUILD. Role mappings are set per role.",
 				"security": [{"botToken": []}, {"sessionToken": []}],
 				"parameters": [
 					{
@@ -12324,6 +12464,68 @@
 					"required": false,
 					"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildSsoConfigUpdateRequest"}}}
 				}
+			}
+		},
+		"/guilds/{guild_id}/sso-groups": {
+			"get": {
+				"operationId": "list_guild_sso_groups",
+				"tags": ["Guilds"],
+				"responses": {
+					"200": {
+						"description": "Success",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuildSsoGroupsResponse"}}}
+					},
+					"400": {
+						"description": "Bad Request - The request was malformed or contained invalid data",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"401": {
+						"description": "Unauthorized - Authentication is required or the token is invalid",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"403": {
+						"description": "Forbidden - You do not have permission to perform this action",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					},
+					"429": {
+						"description": "Too Many Requests - You are being rate limited",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ThrottledError"}}},
+						"headers": {
+							"Retry-After": {
+								"description": "Number of seconds to wait before retrying (only on 429)",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Limit": {
+								"description": "The number of requests that can be made in the current window",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "The number of remaining requests that can be made",
+								"schema": {"type": "integer"}
+							},
+							"X-RateLimit-Reset": {
+								"description": "Unix timestamp when the rate limit resets",
+								"schema": {"type": "integer"}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal Server Error - An unexpected error occurred",
+						"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+					}
+				},
+				"summary": "List pickable SSO groups",
+				"description": "Lists the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Requires MANAGE_ROLES or MANAGE_GUILD.",
+				"security": [{"botToken": []}, {"sessionToken": []}],
+				"parameters": [
+					{
+						"name": "guild_id",
+						"in": "path",
+						"required": true,
+						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
+						"description": "The ID of the guild"
+					}
+				]
 			}
 		},
 		"/guilds/{guild_id}/stickers": {
@@ -39304,14 +39506,21 @@
 				},
 				"required": ["name", "image"]
 			},
+			"GuildSsoGroupsResponse": {
+				"type": "object",
+				"properties": {
+					"groups": {
+						"type": "array",
+						"items": {"$ref": "#/components/schemas/GuildSsoGroupSchema"},
+						"description": "SSO groups that can be picked, sorted by name"
+					}
+				},
+				"required": ["groups"],
+				"additionalProperties": false
+			},
 			"GuildSsoConfigUpdateRequest": {
 				"type": "object",
 				"properties": {
-					"role_mappings": {
-						"maxItems": 100,
-						"type": "array",
-						"items": {"$ref": "#/components/schemas/GuildSsoRoleMappingSchemaInput"}
-					},
 					"join_required_groups": {
 						"maxItems": 100,
 						"type": "array",
@@ -39323,13 +39532,13 @@
 						"items": {"type": "string", "minLength": 1, "maxLength": 256}
 					}
 				},
-				"description": "Only the fields sent are changed. role_mappings needs MANAGE_ROLES; the join fields need MANAGE_GUILD"
+				"description": "Only the fields sent are changed. Needs MANAGE_GUILD. Role mappings are set per role through the role SSO groups endpoint"
 			},
 			"GuildSsoConfigResponse": {
 				"type": "object",
 				"properties": {
 					"role_mappings": {
-						"maxItems": 100,
+						"maxItems": 500,
 						"type": "array",
 						"items": {"$ref": "#/components/schemas/GuildSsoRoleMappingSchema"},
 						"description": "Roles granted to members whose SSO groups match, synced at every SSO sign-in or SCIM group change"
@@ -39495,6 +39704,27 @@
 				"type": "array",
 				"items": {"$ref": "#/components/schemas/GuildSelfAssignableRoleSectionResponse"},
 				"description": "Self-assignable role sections in display order"
+			},
+			"GuildRoleSsoGroupsUpdateRequest": {
+				"type": "object",
+				"properties": {
+					"groups": {"maxItems": 50, "type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256}}
+				},
+				"required": ["groups"],
+				"description": "Replaces the SSO groups bound to the role. Needs MANAGE_ROLES and a role above the target role"
+			},
+			"GuildRoleSsoGroupsResponse": {
+				"type": "object",
+				"properties": {
+					"groups": {
+						"maxItems": 50,
+						"type": "array",
+						"items": {"type": "string", "minLength": 1, "maxLength": 256},
+						"description": "Members in any of these SSO groups get the role, and lose it when they leave every group"
+					}
+				},
+				"required": ["groups"],
+				"additionalProperties": false
 			},
 			"GuildRoleUpdateRequest": {
 				"type": "object",
@@ -49102,21 +49332,27 @@
 				"required": ["group", "role_id"],
 				"additionalProperties": false
 			},
-			"GuildSsoRoleMappingSchemaInput": {
+			"GuildSsoGroupSchema": {
 				"type": "object",
 				"properties": {
-					"group": {
+					"name": {
 						"type": "string",
 						"minLength": 1,
 						"maxLength": 256,
 						"description": "SSO group name as the identity provider sends it"
 					},
-					"role_id": {
-						"description": "Role in this community granted while the member is in the group",
-						"$ref": "#/components/schemas/SnowflakeStringType"
+					"member_count": {
+						"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}],
+						"description": "Members the identity provider pushed through SCIM, or null when the group is only known by name"
+					},
+					"source": {
+						"type": "string",
+						"enum": ["scim", "configured"],
+						"description": "scim when the identity provider pushed the group through SCIM; configured when only this community uses the name"
 					}
 				},
-				"required": ["group", "role_id"]
+				"required": ["name", "member_count", "source"],
+				"additionalProperties": false
 			},
 			"GuildStickerWithUserResponse": {
 				"type": "object",

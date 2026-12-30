@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {getRoleSwatchColor} from '@app/features/app/components/dialogs/shared/PermissionComponents';
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildRolesTabRedesign.module.css';
 import {RoleDisplayPanel} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleDisplayPanel';
 import {
@@ -11,6 +12,7 @@ import * as M from '@app/features/guild/components/modals/guild_tabs/guild_roles
 import {RolePermissionsPanel} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/RolePermissionsPanel';
 import type {RoleEditorActor} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleRules';
 import type {RoleUpdate} from '@app/features/guild/components/modals/guild_tabs/guild_roles_tab/shared';
+import {RoleSsoGroupsPanel} from '@app/features/guild/components/sso/RoleSsoGroupsPanel';
 import type {Guild} from '@app/features/guild/models/Guild';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import RoleMemberCounts from '@app/features/guild/state/RoleMemberCounts';
@@ -28,7 +30,7 @@ import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useEffect, useId, useRef} from 'react';
 
-export type RoleEditorTab = 'display' | 'permissions' | 'members';
+export type RoleEditorTab = 'display' | 'permissions' | 'members' | 'sso';
 
 interface RoleEditorProps {
 	readonly scrollerKey: string;
@@ -86,7 +88,9 @@ export const RoleEditorRedesign = observer(function RoleEditorRedesign({
 	let meta: string | null = null;
 	if (role.isEveryone) meta = i18n._(M.EVERYONE_EDITOR_DESCRIPTION);
 	else if (count != null) meta = i18n._(M.MEMBER_COUNT, {count});
-	const activeTab: RoleEditorTab = role.isEveryone ? 'permissions' : tab;
+	const showSsoTab = RuntimeConfig.getSnapshot().sso?.enabled === true && !role.managed;
+	let activeTab: RoleEditorTab = tab === 'sso' && !showSsoTab ? 'display' : tab;
+	if (role.isEveryone) activeTab = 'permissions';
 	const notices: Array<React.ReactNode> = [];
 	if (!actor.canManageRoles) {
 		notices.push(
@@ -214,6 +218,7 @@ export const RoleEditorRedesign = observer(function RoleEditorRedesign({
 								{key: 'display', label: i18n._(M.TAB_DISPLAY)},
 								{key: 'permissions', label: i18n._(M.TAB_PERMISSIONS)},
 								{key: 'members', label: i18n._(M.TAB_MEMBERS)},
+								...(showSsoTab ? [{key: 'sso' as const, label: i18n._(M.TAB_SSO_GROUPS)}] : []),
 							]}
 							activeTab={activeTab}
 							onTabChange={onTabChange}
@@ -265,6 +270,14 @@ export const RoleEditorRedesign = observer(function RoleEditorRedesign({
 								removalLoss={removalLoss}
 								localMembership={localMembership}
 								data-flx="guild.guild-tabs.guild-roles-tab.role-editor.role-members-panel"
+							/>
+						)}
+						{activeTab === 'sso' && (
+							<RoleSsoGroupsPanel
+								key={role.id}
+								guildId={guild.id}
+								roleId={role.id}
+								editable={actor.canManageRoles && !locked}
 							/>
 						)}
 					</div>

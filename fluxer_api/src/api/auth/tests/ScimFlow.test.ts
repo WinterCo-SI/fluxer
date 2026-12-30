@@ -115,8 +115,13 @@ describe('SCIM provisioning', () => {
 		const guild = await createGuild(harness, owner.token, 'SCIM Guild');
 		const staffRole = (await createRole(harness, owner.token, guild.id, {name: 'Staff', permissions: '0'})).id;
 		await createBuilder(harness, owner.token)
+			.put(`/guilds/${guild.id}/roles/${staffRole}/sso-groups`)
+			.body({groups: ['staff']})
+			.expect(200)
+			.execute();
+		await createBuilder(harness, owner.token)
 			.patch(`/guilds/${guild.id}/sso-config`)
-			.body({role_mappings: [{group: 'staff', role_id: staffRole}], auto_join_groups: ['staff']})
+			.body({auto_join_groups: ['staff']})
 			.expect(200)
 			.execute();
 		const created = await harness.requestJson({
@@ -141,6 +146,24 @@ describe('SCIM provisioning', () => {
 		expect(group.status).toBe(201);
 		const member = await getMember(harness, owner.token, guild.id, user.id);
 		expect(member.roles).toContain(staffRole);
+
+		const catalog = await createBuilder<{groups: Array<{name: string; member_count: number | null; source: string}>}>(
+			harness,
+			owner.token,
+		)
+			.get(`/guilds/${guild.id}/sso-groups`)
+			.expect(200)
+			.execute();
+		expect(catalog.groups).toEqual([{name: 'staff', member_count: 1, source: 'scim'}]);
+
+		const leadsRole = (await createRole(harness, owner.token, guild.id, {name: 'Leads', permissions: '0'})).id;
+		await createBuilder(harness, owner.token)
+			.put(`/guilds/${guild.id}/roles/${leadsRole}/sso-groups`)
+			.body({groups: ['staff']})
+			.expect(200)
+			.execute();
+		const boundLater = await getMember(harness, owner.token, guild.id, user.id);
+		expect(boundLater.roles).toEqual(expect.arrayContaining([staffRole, leadsRole]));
 	});
 
 	it('tracks group membership changes on the user SSO groups', async () => {
