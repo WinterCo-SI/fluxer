@@ -9,6 +9,7 @@ export const SsoRequiredReasons = {
 	MANAGED_CREDENTIALS: 'managed_credentials',
 	NO_ACCOUNT: 'no_account',
 	MANAGED_USERNAME: 'managed_username',
+	MANAGED_DISPLAY_NAME: 'managed_display_name',
 } as const;
 
 export type SsoRequiredReason = ValueOf<typeof SsoRequiredReasons>;
