@@ -10,7 +10,9 @@ import {
 	idTokenClaimsJson,
 	useAdminSsoProvider,
 } from '@app/api/admin/tests/AdminSsoTestUtils';
+import {SsoGroupRepository} from '@app/api/auth/services/SsoGroupRepository';
 import {createTestAccount, setUserACLs, type TestAccount} from '@app/api/auth/tests/AuthTestUtils';
+import {createUserID} from '@app/api/BrandedTypes';
 import {Config} from '@app/api/Config';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {server} from '@app/api/test/msw/server';
@@ -71,6 +73,29 @@ describe('Admin SSO sign-in', () => {
 			headers: {Authorization: `Bearer ${body.access_token}`},
 		});
 		expect(me.status).toBe(200);
+	});
+
+	it('grants and revokes admin ACLs through IdP group bindings', async () => {
+		const previousBindings = Config.admin.groupAcls;
+		try {
+			Config.admin.groupAcls = {Superuser: ['admin:authenticate', 'badge:list']};
+			admin = await setUserACLs(harness, admin, []);
+			const groups = new SsoGroupRepository();
+			const userId = createUserID(BigInt(admin.userId));
+			await groups.setScimGroups(userId, ['Superuser']);
+
+			const {status, body} = await signIn(idTokenClaimsJson(admin.userId));
+			expect(status, JSON.stringify(body)).toBe(200);
+			const auth = {Authorization: `Bearer ${body.access_token}`};
+			const badges = await harness.requestJson({path: '/admin/badges', headers: auth});
+			expect(badges.status).toBe(200);
+
+			await groups.setScimGroups(userId, []);
+			const revoked = await harness.requestJson({path: '/admin/badges', headers: auth});
+			expect(revoked.status).toBe(403);
+		} finally {
+			Config.admin.groupAcls = previousBindings;
+		}
 	});
 
 	it('keeps every digit of a fluxer_id sent as a bare JSON number', async () => {

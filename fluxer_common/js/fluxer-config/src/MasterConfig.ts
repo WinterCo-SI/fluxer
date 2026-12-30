@@ -228,6 +228,7 @@ export interface MasterConfig {
 			secret_key_base: string;
 			oauth_client_secret: string;
 			session_ttl_hours: number;
+			group_acls: Record<string, Array<string>>;
 			sso: {
 				issuer: string;
 				client_id: string;

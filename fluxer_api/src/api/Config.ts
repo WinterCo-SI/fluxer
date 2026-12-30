@@ -495,6 +495,7 @@ export function buildAPIConfigFromMaster(master: MasterConfig): APIConfig {
 		admin: {
 			oauthClientSecret: master.services.admin.oauth_client_secret,
 			sessionTtlHours: master.services.admin.session_ttl_hours,
+			groupAcls: master.services.admin.group_acls,
 			sso: {
 				issuer: master.services.admin.sso.issuer,
 				clientId: master.services.admin.sso.client_id,

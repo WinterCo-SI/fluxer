@@ -2,11 +2,11 @@
 
 import {adminPortOutcome, countAdminRequestOutcome, sessionTokenOutcome} from '@app/api/admin/AdminAccessGate';
 import {type AdminAuditAttribution, runWithAdminAuditAttribution} from '@app/api/admin/AdminAuditAttribution';
+import {effectiveAdminAcls} from '@app/api/admin/AdminGroupAcls';
 import {isOperatorRequest, readOperatorClient, readOperatorHostUser} from '@app/api/admin/operator/OperatorRequests';
 import {createApplicationID, createUserID} from '@app/api/BrandedTypes';
 import {assertMutableUserId} from '@app/api/constants/Core';
 import {Logger} from '@app/api/Logger';
-import type {User} from '@app/api/models/User';
 import type {HonoEnv} from '@app/api/types/HonoEnv';
 import {AdminACLs, filterKnownAdminACLs} from '@fluxer/constants/src/AdminACLs';
 import {ADMIN_OAUTH2_APPLICATION_ID} from '@fluxer/constants/src/Core';
@@ -40,11 +40,11 @@ function getAdminTokenType(ctx: Context<HonoEnv>): AdminAuthTokenType {
 	throw new UnauthorizedError();
 }
 
-function ensureAdminCanAuthenticate(adminUser: User, tokenType: AdminAuthTokenType): void {
+function ensureAdminCanAuthenticate(acls: ReadonlySet<string>, tokenType: AdminAuthTokenType): void {
 	if (tokenType === 'operator') {
 		return;
 	}
-	if (!adminUser.acls.has(AdminACLs.AUTHENTICATE) && !adminUser.acls.has(AdminACLs.WILDCARD)) {
+	if (!acls.has(AdminACLs.AUTHENTICATE) && !acls.has(AdminACLs.WILDCARD)) {
 		throw new MissingPermissionsError();
 	}
 }
@@ -78,14 +78,11 @@ function intersectAdminApiKeyACLs(keyAcls: ReadonlySet<string>, ownerAcls: Reado
 	return new Set(Array.from(keyAcls).filter((acl) => ownerAcls.has(acl)));
 }
 
-function getRequestAdminACLs(ctx: Context<HonoEnv>, adminUser: User, tokenType: AdminAuthTokenType): Set<string> {
-	if (tokenType === 'operator') {
-		return new Set([AdminACLs.WILDCARD]);
-	}
+function getRequestAdminACLs(ctx: Context<HonoEnv>, tokenType: AdminAuthTokenType, userAcls: Set<string>): Set<string> {
 	if (tokenType === 'admin_api_key') {
-		return intersectAdminApiKeyACLs(ctx.get('adminApiKeyAcls') ?? new Set(), adminUser.acls);
+		return intersectAdminApiKeyACLs(ctx.get('adminApiKeyAcls') ?? new Set(), userAcls);
 	}
-	return adminUser.acls;
+	return userAcls;
 }
 
 function getAdminAuditAttribution(ctx: Context<HonoEnv>, tokenType: AdminAuthTokenType): AdminAuditAttribution | null {
@@ -134,7 +131,8 @@ function requireAdminAccess(requiredACLs: ReadonlyArray<string>) {
 		if (tokenType === 'bearer') {
 			ensureBearerIsBuiltInAdminApplication(ctx);
 		}
-		const requestAcls = getRequestAdminACLs(ctx, adminUser, tokenType);
+		const userAcls = tokenType === 'operator' ? new Set([AdminACLs.WILDCARD]) : await effectiveAdminAcls(adminUser);
+		const requestAcls = getRequestAdminACLs(ctx, tokenType, userAcls);
 		Logger.debug(
 			{
 				adminUserId: adminUser.id.toString(),
@@ -144,7 +142,7 @@ function requireAdminAccess(requiredACLs: ReadonlyArray<string>) {
 			},
 			'Checking admin ACL requirements',
 		);
-		ensureAdminCanAuthenticate(adminUser, tokenType);
+		ensureAdminCanAuthenticate(userAcls, tokenType);
 		if (!hasAnyAdminACL(requestAcls, requiredACLs)) {
 			throw new MissingACLError(requiredACLs[0] ?? AdminACLs.AUTHENTICATE);
 		}
