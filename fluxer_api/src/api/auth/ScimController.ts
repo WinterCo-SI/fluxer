@@ -211,14 +211,24 @@ async function applyScimGroupChange(
 		afterMembers: Set<string>;
 	},
 ): Promise<void> {
-	const affected = new Set([...change.beforeMembers, ...change.afterMembers]);
+	// Without a rename only members who joined or left are touched; a PUT/PATCH that resends
+	// the whole member list then costs nothing for everyone else.
+	const renamed = change.oldName !== change.newName;
+	const affected = renamed
+		? new Set([...change.beforeMembers, ...change.afterMembers])
+		: new Set([
+				...[...change.beforeMembers].filter((id) => !change.afterMembers.has(id)),
+				...[...change.afterMembers].filter((id) => !change.beforeMembers.has(id)),
+			]);
 	const ssoService = ctx.get('ssoService');
 	const requestCache = ctx.get('requestCache');
 	for (const scimUserId of affected) {
 		const row = await scimRepository.findUserById(scimUserId);
 		if (!row) continue;
-		const beforeGroups = await ssoGroupRepository.getEffectiveGroups(row.user_id);
-		const current = await ssoGroupRepository.getUserGroups(row.user_id);
+		const [beforeGroups, current] = await Promise.all([
+			ssoGroupRepository.getEffectiveGroups(row.user_id),
+			ssoGroupRepository.getUserGroups(row.user_id),
+		]);
 		const next = new Set(current.scimGroups);
 		if (change.oldName && change.beforeMembers.has(scimUserId)) next.delete(change.oldName);
 		if (change.newName && change.afterMembers.has(scimUserId)) next.add(change.newName);
