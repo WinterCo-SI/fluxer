@@ -2,6 +2,7 @@
 
 import {createHash, timingSafeEqual} from 'node:crypto';
 import {recordAdminWrite} from '@app/api/admin/AdminAuditRecorder';
+import {effectiveAdminAcls} from '@app/api/admin/AdminGroupAcls';
 import {getOidcJwks} from '@app/api/auth/services/OidcJwks';
 import {acceptedIssuers, tryDiscoverOidcProviderMetadata} from '@app/api/auth/services/SsoUtils';
 import {createApplicationID, createUserID, type UserID} from '@app/api/BrandedTypes';
@@ -252,7 +253,8 @@ export async function signInWithAdminSso(
 	if (isAccountClosed(user) || isAccountDisabled(user) || isTemporarilyBanned(user)) {
 		refuse(userId, 'account closed, disabled or banned');
 	}
-	if (!user.acls.has(AdminACLs.AUTHENTICATE) && !user.acls.has(AdminACLs.WILDCARD)) {
+	const acls = await effectiveAdminAcls(user);
+	if (!acls.has(AdminACLs.AUTHENTICATE) && !acls.has(AdminACLs.WILDCARD)) {
 		refuse(userId, 'missing admin:authenticate');
 	}
 	ctx.set('adminUserId', user.id);

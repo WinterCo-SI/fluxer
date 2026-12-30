@@ -298,6 +298,7 @@ export interface APIConfig {
 	admin: {
 		oauthClientSecret?: string;
 		sessionTtlHours: number;
+		groupAcls: Record<string, ReadonlyArray<string>>;
 		sso: {
 			issuer: string;
 			clientId: string;

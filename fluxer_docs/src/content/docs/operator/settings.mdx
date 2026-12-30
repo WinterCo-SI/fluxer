@@ -50,6 +50,11 @@ Fluxer creates these on its first start and keeps them in its data folder, so ba
 <dt>`FLUXER_ADDRESS_HASH_SECRET`</dt>
 <dd>The key Fluxer hashes the email and IP addresses kept for community bans, the addresses on the email blocklist and the networks people approve for sign-in with. Changing it makes every community ban match by account only, lets every blocked email address sign up again and asks everyone to approve their networks again. Keep it secret.</dd>
 </div>
+<div class="flx-setting" id="fluxer_admin_group_acls">
+<dt>`FLUXER_ADMIN_GROUP_ACLS`</dt>
+<dd>A JSON object mapping IdP group names to admin ACL arrays, for example `{"Superuser":["*"]}`. SAML claim groups and SCIM groups both count. Members receive the listed ACLs in addition to their manually assigned ACLs; removing the last mapped group revokes them on the next admin request. Unknown ACL names are ignored. When empty, only manually assigned ACLs apply.</dd>
+</div>
+
 <div class="flx-setting" id="fluxer_admin_oauth_client_secret">
 <dt>`FLUXER_ADMIN_OAUTH_CLIENT_SECRET`</dt>
 <dd>The OAuth2 client secret the admin panel uses to sign in through the API. Keep it secret.</dd>

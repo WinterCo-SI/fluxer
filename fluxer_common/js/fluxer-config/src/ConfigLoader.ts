@@ -188,6 +188,7 @@ function defaultConfig(): MasterConfig {
 				secret_key_base: '',
 				oauth_client_secret: '',
 				session_ttl_hours: 168,
+				group_acls: {},
 				sso: {
 					issuer: '',
 					client_id: '',
