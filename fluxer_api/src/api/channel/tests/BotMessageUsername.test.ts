@@ -6,7 +6,6 @@ import type {IGatewayService} from '@app/api/infrastructure/IGatewayService';
 import {getGatewayService} from '@app/api/middleware/ServiceRegistry';
 import {type ApiTestHarness, createApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
-import {WebhookService} from '@app/api/webhook/WebhookService';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
@@ -123,58 +122,6 @@ describe('Bot message username override', () => {
 			.execute();
 
 		expect(error.errors?.[0]?.code).toBe(ValidationErrorCodes.WEBHOOK_NAME_LENGTH_INVALID);
-	});
-
-	it('shows a per-message avatar stored under the bot user', async () => {
-		const {botToken, channelId} = await setup();
-		const resolveAvatar = vi
-			.spyOn(WebhookService.prototype, 'resolveExternalAvatar')
-			.mockResolvedValue('bridgedavatar');
-		try {
-			const sent = await sendAs(botToken, channelId, {
-				username: 'Bridged User',
-				avatar_url: 'https://cdn.example.org/avatars/1/a.png',
-			});
-
-			expect(resolveAvatar).toHaveBeenCalledWith({
-				entityId: BigInt(sent.author.id),
-				avatarUrl: 'https://cdn.example.org/avatars/1/a.png',
-			});
-			expect(sent.author.avatar).toBe('bridgedavatar');
-			expect(sent.author.username).toBe('Bridged User');
-			expect(dispatchedMessageCreate(sent.id)?.author.avatar).toBe('bridgedavatar');
-			const fetched = await createBuilder<MessageResponse>(harness, botToken)
-				.get(`/channels/${channelId}/messages/${sent.id}`)
-				.execute();
-			expect(fetched.author.avatar).toBe('bridgedavatar');
-
-			const plain = await sendAs(botToken, channelId, {});
-			expect(plain.author.avatar).not.toBe('bridgedavatar');
-		} finally {
-			resolveAvatar.mockRestore();
-		}
-	});
-
-	it('sends without a custom avatar when the image cannot be fetched', async () => {
-		const {botToken, channelId} = await setup();
-		const plain = await sendAs(botToken, channelId, {});
-		const sent = await sendAs(botToken, channelId, {avatar_url: 'https://cdn.example.org/missing.png'});
-		expect(sent.author.avatar).toBe(plain.author.avatar);
-	});
-
-	it('rejects an avatar override from a non-bot account', async () => {
-		const {member, channelId} = await setup();
-
-		const error = await createBuilder<{
-			code: string;
-			errors?: Array<{path: string; code?: string}>;
-		}>(harness, member.token)
-			.post(`/channels/${channelId}/messages`)
-			.body({content: 'hello', avatar_url: 'https://cdn.example.org/a.png'})
-			.expect(400, APIErrorCodes.INVALID_FORM_BODY)
-			.execute();
-
-		expect(error.errors?.[0]?.code).toBe(ValidationErrorCodes.MESSAGE_AVATAR_URL_REQUIRES_BOT);
 	});
 
 	it('does not change the override when the message is edited', async () => {

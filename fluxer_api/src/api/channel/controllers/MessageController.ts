@@ -206,21 +206,12 @@ export function MessageController(app: HonoApp) {
 			const requestCache = ctx.get('requestCache');
 			const messageRequestService = ctx.get('messageRequestService');
 			const validatedData = await parseMessageRequestBody(ctx, user, channelId, MessageRequestSchema);
-			// Non-bots are rejected with a validation error by the send service.
-			const avatarHash =
-				user.isBot && validatedData.avatar_url
-					? await ctx.get('webhookService').resolveExternalAvatar({
-							entityId: user.id,
-							avatarUrl: validatedData.avatar_url,
-						})
-					: null;
 			const response = await messageRequestService.sendMessage({
 				viewer: viewerFromCtx(ctx),
 				user,
 				channelId,
 				data: validatedData as MessageRequest,
 				requestCache,
-				avatarHash,
 			});
 			return ctx.json(response);
 		},

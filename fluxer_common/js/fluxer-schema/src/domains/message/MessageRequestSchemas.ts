@@ -367,11 +367,6 @@ export const MessageRequestSchema = z
 			.describe(
 				'Display name to show as the author of this message only (1-80 characters). Only bot accounts can set this; other accounts get a validation error. It cannot be changed by editing the message.',
 			),
-		avatar_url: z
-			.preprocess(omitEmptyString, URLType.nullish())
-			.describe(
-				'Avatar to show for the author of this message only. Only bot accounts can set this; it is skipped when the image cannot be fetched, and cannot be changed by editing the message.',
-			),
 	})
 	.partial();
 
