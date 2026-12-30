@@ -12515,7 +12515,7 @@
 					}
 				},
 				"summary": "List pickable SSO groups",
-				"description": "Lists the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Requires MANAGE_ROLES or MANAGE_GUILD.",
+				"description": "Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Filter with q and page with limit and offset. Requires MANAGE_ROLES or MANAGE_GUILD.",
 				"security": [{"botToken": []}, {"sessionToken": []}],
 				"parameters": [
 					{
@@ -12524,6 +12524,44 @@
 						"required": true,
 						"schema": {"description": "The ID of the guild", "$ref": "#/components/schemas/SnowflakeType"},
 						"description": "The ID of the guild"
+					},
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"default": "",
+							"description": "Only groups whose name contains this text",
+							"type": "string",
+							"maxLength": 256
+						},
+						"description": "Only groups whose name contains this text"
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"default": 50,
+							"description": "Number of groups to return",
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100
+						},
+						"description": "Number of groups to return"
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"default": 0,
+							"description": "Pagination offset",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 9007199254740991
+						},
+						"description": "Pagination offset"
 					}
 				]
 			}
@@ -39512,10 +39550,22 @@
 					"groups": {
 						"type": "array",
 						"items": {"$ref": "#/components/schemas/GuildSsoGroupSchema"},
-						"description": "SSO groups that can be picked, sorted by name"
+						"description": "One page of SSO groups that can be picked, sorted by name"
+					},
+					"total": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991,
+						"description": "Groups matching the query, across all pages"
+					},
+					"scim_total": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991,
+						"description": "Groups the identity provider pushed through SCIM"
 					}
 				},
-				"required": ["groups"],
+				"required": ["groups", "total", "scim_total"],
 				"additionalProperties": false
 			},
 			"GuildSsoConfigUpdateRequest": {

@@ -13319,6 +13319,11 @@ msgstr "コミュニティを読み込めませんでした"
 msgid "Couldn't load favorites"
 msgstr "お気に入りを読み込めませんでした"
 
+#. Shown in the SSO group picker when a page of groups fails to load.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Couldn't load groups."
+msgstr ""
+
 #. Error modal title shown when fetching invites fails.
 #. Error modal title shown when fetching invites fails.
 #. Error modal title shown when fetching invites fails.
@@ -25261,6 +25266,11 @@ msgstr "コミュニティを読み込んでいます"
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthCommunityStep.tsx
 msgid "Loading destinations…"
 msgstr "送信先を読み込み中…"
+
+#. Shown in the SSO group picker while a page of groups loads.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Loading groups…"
+msgstr ""
 
 #. Status shown while a chosen branding image is being loaded in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -39371,6 +39381,11 @@ msgstr "すべてのDMでメッセージプレビューを表示"
 #: src/features/search/components/search/HasFilterSheet.tsx
 msgid "Show messages that contain:"
 msgstr "次の条件を含むメッセージを表示:"
+
+#. Button at the end of the SSO group picker list that loads the next page of groups.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Show more groups"
+msgstr ""
 
 #. Button label in the sounds section for revealing less common sound effects.
 #: src/features/user/components/modals/tabs/notifications_tab/NotificationsTabSounds.tsx

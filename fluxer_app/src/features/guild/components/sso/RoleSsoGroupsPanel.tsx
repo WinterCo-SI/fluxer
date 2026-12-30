@@ -2,7 +2,7 @@
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import styles from '@app/features/guild/components/sso/RoleSsoGroupsPanel.module.css';
-import {SsoGroupPicker, sameGroups, useSsoGroupCatalog} from '@app/features/guild/components/sso/SsoGroupPicker';
+import {SsoGroupPicker, sameGroups} from '@app/features/guild/components/sso/SsoGroupPicker';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Button} from '@app/features/ui/button/Button';
 import type {GuildRoleSsoGroupsResponse} from '@fluxer/schema/src/domains/guild/GuildSsoSchemas';
@@ -43,7 +43,6 @@ interface RoleSsoGroupsPanelProps {
 
 export function RoleSsoGroupsPanel({guildId, roleId, editable}: RoleSsoGroupsPanelProps) {
 	const {i18n} = useLingui();
-	const catalog = useSsoGroupCatalog(guildId);
 	const [saved, setSaved] = useState<Array<string> | null>(null);
 	const [draft, setDraft] = useState<Array<string>>([]);
 	const [loadFailed, setLoadFailed] = useState(false);
@@ -69,10 +68,10 @@ export function RoleSsoGroupsPanel({guildId, roleId, editable}: RoleSsoGroupsPan
 		};
 	}, [guildId, roleId]);
 
-	if (loadFailed || catalog.failed) {
+	if (loadFailed) {
 		return <p className={styles.description}>{i18n._(LOAD_FAILED)}</p>;
 	}
-	if (saved == null || catalog.groups == null) {
+	if (saved == null) {
 		return <p className={styles.description}>{i18n._(LOADING)}</p>;
 	}
 	const dirty = !sameGroups(draft, saved);
@@ -99,7 +98,7 @@ export function RoleSsoGroupsPanel({guildId, roleId, editable}: RoleSsoGroupsPan
 			<p className={styles.description}>{i18n._(DESCRIPTION)}</p>
 			{!editable && <p className={styles.description}>{i18n._(READ_ONLY)}</p>}
 			<SsoGroupPicker
-				catalog={catalog.groups}
+				guildId={guildId}
 				selected={draft}
 				onChange={(groups) => {
 					setDraft(groups);

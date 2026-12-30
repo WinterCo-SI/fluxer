@@ -166,6 +166,28 @@ describe('Guild SSO group configuration', () => {
 		expect(catalog.groups).toEqual([{name: 'staff', member_count: null, source: 'configured'}]);
 	});
 
+	it('pages and filters the group catalog', async () => {
+		await createBuilder(harness, owner.token)
+			.patch(`/guilds/${guildId}/sso-config`)
+			.body({auto_join_groups: ['alpha', 'beta', 'gamma']})
+			.expect(200)
+			.execute();
+		interface Page {
+			groups: Array<{name: string}>;
+			total: number;
+			scim_total: number;
+		}
+		const page = (query: string) =>
+			createBuilder<Page>(harness, owner.token).get(`/guilds/${guildId}/sso-groups?${query}`).expect(200).execute();
+		const second = await page('q=A&limit=1&offset=1');
+		expect(second.groups.map((group) => group.name)).toEqual(['beta']);
+		expect(second.total).toBe(3);
+		expect(second.scim_total).toBe(0);
+		const filtered = await page('q=gam');
+		expect(filtered.groups.map((group) => group.name)).toEqual(['gamma']);
+		expect(filtered.total).toBe(1);
+	});
+
 	it('auto-joins and grants mapped roles from SSO groups', async () => {
 		await setRoleGroups(owner.token, staffRole, ['staff']);
 		await createBuilder(harness, owner.token)

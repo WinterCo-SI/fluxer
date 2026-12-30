@@ -48,7 +48,7 @@ const UNKNOWN_ROLE = msg({
 const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
-	const catalog = useSsoGroupCatalog(guildId);
+	const catalog = useSsoGroupCatalog(guildId, '', 1);
 	const [config, setConfig] = useState<GuildSsoConfigResponse | null>(null);
 	const [joinRequired, setJoinRequired] = useState<Array<string>>([]);
 	const [autoJoin, setAutoJoin] = useState<Array<string>>([]);
@@ -78,14 +78,14 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 		};
 	}, [guildId, applyConfig]);
 
-	if (loadFailed || catalog.failed) {
+	if (loadFailed) {
 		return (
 			<div className={styles.container}>
 				<p className={styles.description}>{i18n._(LOAD_FAILED)}</p>
 			</div>
 		);
 	}
-	if (!config || !catalog.groups || !guild) {
+	if (!config || !guild) {
 		return (
 			<div className={styles.container}>
 				<p className={styles.description}>
@@ -109,7 +109,7 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 			.filter((roleId) => !guild.roles[roleId])
 			.map((roleId) => ({roleId, name: i18n._(UNKNOWN_ROLE), color: null})),
 	];
-	const scimGroupCount = catalog.groups.filter((group) => group.source === 'scim').length;
+	const scimGroupCount = catalog.scimTotal ?? '…';
 	const joinRuleGroupCount = new Set([...joinRequired, ...autoJoin]).size;
 	const dirty =
 		!sameGroups(joinRequired, config.join_required_groups) || !sameGroups(autoJoin, config.auto_join_groups);
@@ -195,7 +195,7 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					</Trans>
 				</p>
 				<SsoGroupPicker
-					catalog={catalog.groups}
+					guildId={guildId}
 					selected={joinRequired}
 					onChange={setJoinRequired}
 					disabled={!canManageGuild || saving}
@@ -213,7 +213,7 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					</Trans>
 				</p>
 				<SsoGroupPicker
-					catalog={catalog.groups}
+					guildId={guildId}
 					selected={autoJoin}
 					onChange={setAutoJoin}
 					disabled={!canManageGuild || saving}

@@ -18,6 +18,15 @@ import {
 	ScimUsersByUserName,
 } from '@app/api/Tables';
 
+export interface ScimGroupSummary {
+	name: string;
+	memberCount: number;
+}
+
+const GROUP_SUMMARY_CACHE_MS = 60_000;
+let groupSummaryCache: {at: number; summaries: Array<ScimGroupSummary>} | null = null;
+let groupSummaryLoad: Promise<Array<ScimGroupSummary>> | null = null;
+
 const USERS_PARTITION = 'users';
 const GROUPS_PARTITION = 'groups';
 
@@ -134,7 +143,26 @@ export class ScimRepository {
 		return fetchMany<ScimGroupRow>(LIST_GROUPS_QUERY.bind({partition: GROUPS_PARTITION}));
 	}
 
+	async listGroupSummaries(): Promise<Array<ScimGroupSummary>> {
+		if (groupSummaryCache && Date.now() - groupSummaryCache.at < GROUP_SUMMARY_CACHE_MS) {
+			return groupSummaryCache.summaries;
+		}
+		groupSummaryLoad ??= this.listGroups()
+			.then((rows) => {
+				const summaries = rows
+					.map((row) => ({name: row.display_name, memberCount: row.members?.size ?? 0}))
+					.sort((a, b) => a.name.localeCompare(b.name));
+				groupSummaryCache = {at: Date.now(), summaries};
+				return summaries;
+			})
+			.finally(() => {
+				groupSummaryLoad = null;
+			});
+		return groupSummaryLoad;
+	}
+
 	async upsertGroup(row: ScimGroupRow): Promise<void> {
+		groupSummaryCache = null;
 		const previous = await this.findGroupById(row.id);
 		if (previous) {
 			if (previous.display_name_lower !== row.display_name_lower) {
@@ -157,6 +185,7 @@ export class ScimRepository {
 	}
 
 	async deleteGroup(id: string): Promise<void> {
+		groupSummaryCache = null;
 		const previous = await this.findGroupById(id);
 		if (!previous) return;
 		await deleteOneOrMany(ScimGroups.deleteByPk({partition: GROUPS_PARTITION, id}));

@@ -13319,6 +13319,11 @@ msgstr "无法加载社区"
 msgid "Couldn't load favorites"
 msgstr "无法加载收藏"
 
+#. Shown in the SSO group picker when a page of groups fails to load.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Couldn't load groups."
+msgstr "无法加载组。"
+
 #. Error modal title shown when fetching invites fails.
 #. Error modal title shown when fetching invites fails.
 #. Error modal title shown when fetching invites fails.
@@ -25261,6 +25266,11 @@ msgstr "正在加载社区"
 #: src/features/auth/components/pages/oauth_authorize_page/OAuthCommunityStep.tsx
 msgid "Loading destinations…"
 msgstr "正在加载目标…"
+
+#. Shown in the SSO group picker while a page of groups loads.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Loading groups…"
+msgstr "正在加载组…"
 
 #. Status shown while a chosen branding image is being loaded in the setup wizard.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -39371,6 +39381,11 @@ msgstr "显示所有私信会话的消息预览"
 #: src/features/search/components/search/HasFilterSheet.tsx
 msgid "Show messages that contain:"
 msgstr "显示包含以下内容的消息："
+
+#. Button at the end of the SSO group picker list that loads the next page of groups.
+#: src/features/guild/components/sso/SsoGroupPicker.tsx
+msgid "Show more groups"
+msgstr "显示更多组"
 
 #. Button label in the sounds section for revealing less common sound effects.
 #: src/features/user/components/modals/tabs/notifications_tab/NotificationsTabSounds.tsx
