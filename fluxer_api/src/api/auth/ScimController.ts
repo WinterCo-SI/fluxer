@@ -9,10 +9,8 @@ import type {ScimGroupRow, ScimUserRow} from '@app/api/database/types/SsoTypes';
 import type {UserRow} from '@app/api/database/types/UserTypes';
 import {hashScimToken, type InstanceSsoConfig} from '@app/api/instance/InstanceConfigRepository';
 import {Logger} from '@app/api/Logger';
-import {RateLimitMiddleware} from '@app/api/middleware/RateLimitMiddleware';
 import {getInstanceConfigRepository} from '@app/api/middleware/ServiceSingletons';
 import type {User} from '@app/api/models/User';
-import {RateLimitConfigs} from '@app/api/RateLimitConfig';
 import type {HonoApp, HonoEnv} from '@app/api/types/HonoEnv';
 import {dispatchUserUpdate} from '@app/api/user/UserMappers';
 import {UserFlags} from '@fluxer/constants/src/UserConstants';
@@ -359,13 +357,16 @@ function readPatchOperations(body: Record<string, unknown>): Array<Record<string
 
 export function ScimController(app: HonoApp) {
 	app.use('/scim/v2/*', async (ctx, next) => {
+		// The provisioning token is checked before any route runs, and the only
+		// caller is the IdP pushing a full directory, so SCIM routes carry no
+		// per-route rate limit.
 		const auth = await authenticateScim(ctx);
 		if (auth instanceof Response) return auth;
 		await next();
 		return;
 	});
 
-	app.get('/scim/v2/ServiceProviderConfig', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), (ctx) =>
+	app.get('/scim/v2/ServiceProviderConfig', (ctx) =>
 		scimJson(ctx, {
 			schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
 			patch: {supported: true},
@@ -384,7 +385,7 @@ export function ScimController(app: HonoApp) {
 			],
 		}),
 	);
-	app.get('/scim/v2/ResourceTypes', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), (ctx) =>
+	app.get('/scim/v2/ResourceTypes', (ctx) =>
 		scimJson(ctx, {
 			schemas: [LIST_RESPONSE_SCHEMA],
 			totalResults: 2,
@@ -406,7 +407,7 @@ export function ScimController(app: HonoApp) {
 			],
 		}),
 	);
-	app.get('/scim/v2/Schemas', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), (ctx) =>
+	app.get('/scim/v2/Schemas', (ctx) =>
 		scimJson(ctx, {
 			schemas: [LIST_RESPONSE_SCHEMA],
 			totalResults: 2,
@@ -417,7 +418,7 @@ export function ScimController(app: HonoApp) {
 		}),
 	);
 
-	app.get('/scim/v2/Users', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.get('/scim/v2/Users', async (ctx) => {
 		const filter = parseFilter(ctx.req.query('filter'));
 		if (filter === 'invalid') return scimError(ctx, 400, 'Unsupported filter.', 'invalidFilter');
 		if (filter?.attribute === 'username') {
@@ -437,12 +438,12 @@ export function ScimController(app: HonoApp) {
 			ctx.req.query('count'),
 		);
 	});
-	app.get('/scim/v2/Users/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.get('/scim/v2/Users/:id', async (ctx) => {
 		const row = await scimRepository.findUserById(ctx.req.param('id'));
 		if (!row) return scimError(ctx, 404, 'User not found.');
 		return scimJson(ctx, toUserResource(ctx, row));
 	});
-	app.post('/scim/v2/Users', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.post('/scim/v2/Users', async (ctx) => {
 		let body: unknown;
 		try {
 			body = await ctx.req.json();
@@ -453,7 +454,7 @@ export function ScimController(app: HonoApp) {
 		if (!record) return scimError(ctx, 400, 'Invalid JSON body.');
 		return createUser(ctx, record);
 	});
-	app.put('/scim/v2/Users/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.put('/scim/v2/Users/:id', async (ctx) => {
 		const row = await scimRepository.findUserById(ctx.req.param('id'));
 		if (!row) return scimError(ctx, 404, 'User not found.');
 		const record = readJsonObject(await ctx.req.json().catch(() => null));
@@ -462,7 +463,7 @@ export function ScimController(app: HonoApp) {
 		if (result instanceof Response) return result;
 		return scimJson(ctx, toUserResource(ctx, result));
 	});
-	app.patch('/scim/v2/Users/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.patch('/scim/v2/Users/:id', async (ctx) => {
 		const row = await scimRepository.findUserById(ctx.req.param('id'));
 		if (!row) return scimError(ctx, 404, 'User not found.');
 		const record = readJsonObject(await ctx.req.json().catch(() => null));
@@ -503,7 +504,7 @@ export function ScimController(app: HonoApp) {
 		if (result instanceof Response) return result;
 		return scimJson(ctx, toUserResource(ctx, result));
 	});
-	app.delete('/scim/v2/Users/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.delete('/scim/v2/Users/:id', async (ctx) => {
 		const row = await scimRepository.findUserById(ctx.req.param('id'));
 		if (!row) return ctx.body(null, 204);
 		const user = await ctx.get('apiContext').services.users.findUnique(row.user_id);
@@ -512,7 +513,7 @@ export function ScimController(app: HonoApp) {
 		return ctx.body(null, 204);
 	});
 
-	app.get('/scim/v2/Groups', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.get('/scim/v2/Groups', async (ctx) => {
 		const filter = parseFilter(ctx.req.query('filter'));
 		if (filter === 'invalid') return scimError(ctx, 400, 'Unsupported filter.', 'invalidFilter');
 		if (filter?.attribute === 'displayname') {
@@ -532,12 +533,12 @@ export function ScimController(app: HonoApp) {
 			ctx.req.query('count'),
 		);
 	});
-	app.get('/scim/v2/Groups/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.get('/scim/v2/Groups/:id', async (ctx) => {
 		const row = await scimRepository.findGroupById(ctx.req.param('id'));
 		if (!row) return scimError(ctx, 404, 'Group not found.');
 		return scimJson(ctx, toGroupResource(ctx, row));
 	});
-	app.post('/scim/v2/Groups', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.post('/scim/v2/Groups', async (ctx) => {
 		const record = readJsonObject(await ctx.req.json().catch(() => null));
 		if (!record) return scimError(ctx, 400, 'Invalid JSON body.');
 		const displayName = readGroupDisplayName(record);
@@ -600,14 +601,14 @@ export function ScimController(app: HonoApp) {
 		});
 		return scimJson(ctx, toGroupResource(ctx, next));
 	};
-	app.put('/scim/v2/Groups/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.put('/scim/v2/Groups/:id', async (ctx) => {
 		const previous = await scimRepository.findGroupById(ctx.req.param('id'));
 		if (!previous) return scimError(ctx, 404, 'Group not found.');
 		const record = readJsonObject(await ctx.req.json().catch(() => null));
 		if (!record) return scimError(ctx, 400, 'Invalid JSON body.');
 		return replaceGroup(ctx, previous, record);
 	});
-	app.patch('/scim/v2/Groups/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.patch('/scim/v2/Groups/:id', async (ctx) => {
 		const previous = await scimRepository.findGroupById(ctx.req.param('id'));
 		if (!previous) return scimError(ctx, 404, 'Group not found.');
 		const record = readJsonObject(await ctx.req.json().catch(() => null));
@@ -649,7 +650,7 @@ export function ScimController(app: HonoApp) {
 			members: Array.from(members).map((value) => ({value})),
 		});
 	});
-	app.delete('/scim/v2/Groups/:id', RateLimitMiddleware(RateLimitConfigs.AUTH_SSO_START), async (ctx) => {
+	app.delete('/scim/v2/Groups/:id', async (ctx) => {
 		const previous = await scimRepository.findGroupById(ctx.req.param('id'));
 		if (!previous) return ctx.body(null, 204);
 		await applyScimGroupChange(ctx, {
