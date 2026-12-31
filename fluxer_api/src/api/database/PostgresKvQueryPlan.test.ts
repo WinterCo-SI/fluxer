@@ -12,6 +12,7 @@ import {
 	keyFromColumns,
 	matchesWhere,
 	POSTGRES_KV_MIGRATION_TABLE,
+	stringRangeBounds,
 } from '@app/api/database/PostgresKvQueryExecutor';
 
 type Row = Record<string, unknown>;
@@ -420,6 +421,57 @@ describe('PostgresKvQueryExecutor prefix bounds', () => {
 		expect(plan.candidates.lowerBound).toBe(`"a"${SEPARATOR}`);
 		expect(plan.candidates.upperBound).toBe('"a" ');
 		expect(byteCompare(plan.candidates.lowerBound, plan.candidates.upperBound)).toBeLessThan(0);
+	});
+});
+
+describe('PostgresKvQueryExecutor string clustering ranges', () => {
+	interface NameIndexRow {
+		bucket: string;
+		name: string;
+		id: string;
+		payload: string;
+	}
+	const NameIndex = defineTable<NameIndexRow, 'bucket' | 'name' | 'id'>({
+		name: 'kv_plan_name_index',
+		columns: ['bucket', 'name', 'id', 'payload'],
+		primaryKey: ['bucket', 'name', 'id'],
+		partitionKey: ['bucket'],
+	});
+	const names = [...TRICKY_STRINGS, 'ab', 'b"a', '中文', 'z'];
+	const rows: Array<Row> = names.flatMap((name) => ['1', '2'].map((id) => ({bucket: 'groups', name, id, payload: 'p'})));
+
+	function check(query: PreparedQuery): void {
+		const {meta, plan} = planOf(query);
+		expect(plan.candidates.kind).toBe('range');
+		const bounds = stringRangeBounds(meta, query.params, plan.candidates);
+		expect(bounds).not.toBeNull();
+		const accepted: Array<Row> = [];
+		for (const row of rows) {
+			const rowKey = keyFromColumns(['bucket', 'name', 'id'], row);
+			if (!withinRange(rowKey, bounds!.lower, bounds!.upper)) continue;
+			accepted.push(row);
+			expect(row.bucket).toBe('groups');
+		}
+		// Row key order is not string order, so the bounds are a superset; the filter trims it.
+		for (const row of rows) {
+			if (matchesWhere(row, meta.where, query.params)) expect(accepted).toContain(row);
+		}
+	}
+
+	it('covers every row of a lower-bounded prefix range', () => {
+		const query = NameIndex.select({
+			where: [NameIndex.where.eq('bucket'), NameIndex.where.gte('name', 'from'), NameIndex.where.lt('name', 'to')],
+			limit: 5,
+		}).bind({bucket: 'groups', from: 'a', to: 'a\uffff'});
+		check(query);
+	});
+
+	it('covers every row of an exclusive lower and inclusive upper bound', () => {
+		const query = NameIndex.select({
+			where: [NameIndex.where.eq('bucket'), NameIndex.where.gt('name', 'from'), NameIndex.where.lte('name', 'to')],
+			limit: 5,
+		}).bind({bucket: 'groups', from: 'a', to: 'b'});
+		check(query);
 	});
 });
 

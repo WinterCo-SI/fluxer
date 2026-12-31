@@ -880,6 +880,53 @@ function orderedRange(meta: KvQueryMeta, params: CassandraParams, plan: Candidat
 	};
 }
 
+interface StringRangeBounds {
+	lower: string;
+	upper: string;
+}
+
+/**
+ * A range on the first clustering column of a pinned partition, expressed as
+ * row_key bounds, so the scan can use the (table_name, row_key) index instead
+ * of reading the whole partition.
+ */
+export function stringRangeBounds(meta: KvQueryMeta, params: CassandraParams, plan: CandidatePlan): StringRangeBounds | null {
+	if (plan.kind !== 'range' || meta.orderBy !== undefined) return null;
+	const primaryKey = meta.table.primaryKey as ReadonlyArray<string>;
+	const partitionLength = meta.table.partitionKey.length;
+	if (partitionLength === 0 || partitionLength >= primaryKey.length) return null;
+	if (plan.lowerBound.split(VALUE_SEPARATOR).length !== partitionLength + 1) return null;
+	const shape = queryShape(meta);
+	if (shape.leadingClauses.length !== partitionLength) return null;
+	const column = primaryKey[partitionLength]!;
+	let lower: string | null = null;
+	let upper: string | null = null;
+	let boundCount = 0;
+	for (const clause of whereClauses(meta)) {
+		const op = KEY_BOUND_OPERATORS[clause.kind];
+		if (clause.col !== column || op === undefined) continue;
+		const value = getParam(params, clause.param);
+		if (typeof value !== 'string') return null;
+		const key = `${plan.lowerBound}${valueKey(value)}`;
+		// Row keys are JSON-encoded, so the closing quote sorts after characters
+		// below '"' (space, '!') that string comparison puts right after the prefix.
+		// Bounds are widened to a superset; the JavaScript filter trims the rest.
+		const open = key.slice(0, -1);
+		if (op === '>=' || op === '>') {
+			lower = lower === null || open > lower ? open : lower;
+		} else {
+			const bound = `${open}\uffff`;
+			upper = upper === null || bound < upper ? bound : upper;
+		}
+		boundCount += 1;
+	}
+	if (boundCount === 0 || partitionLength + boundCount !== shape.clauseCount) return null;
+	return {
+		lower: lower !== null && lower > plan.lowerBound ? lower : plan.lowerBound,
+		upper: upper !== null && upper < plan.upperBound ? upper : plan.upperBound,
+	};
+}
+
 function lastKeySegmentValue(key: string): string | null {
 	return numericRowKeyValue(key.slice(key.lastIndexOf(VALUE_SEPARATOR) + VALUE_SEPARATOR.length));
 }
@@ -1524,6 +1571,52 @@ export class PostgresKvQueryExecutor {
 		};
 	}
 
+	private async stringRangeWalk(
+		meta: KvQueryMeta,
+		params: CassandraParams,
+		bounds: StringRangeBounds,
+		want: number,
+		db: PostgresQueryable,
+	): Promise<OrderedWalk> {
+		const entries: Array<PageEntry> = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const limit = want + 1;
+			const batch = await this.stringRangeBatch(meta, bounds, cursor, limit, db);
+			for (let index = 0; index < batch.length; index += 1) {
+				const stored = batch[index]!;
+				cursor = stored.row_key;
+				const entry = this.matchingEntry(meta, stored, params);
+				if (entry) entries.push(entry);
+				if (entries.length === want) {
+					return {entries, after: cursor, more: index < batch.length - 1 || batch.length === limit};
+				}
+			}
+			if (batch.length < limit) return {entries, after: cursor, more: false};
+		}
+	}
+
+	private async stringRangeBatch(
+		meta: KvQueryMeta,
+		bounds: StringRangeBounds,
+		after: string | null,
+		limit: number,
+		db: PostgresQueryable,
+	): Promise<Array<StoredRow>> {
+		const params: Array<unknown> = [meta.table.name, bounds.lower, bounds.upper, limit];
+		let predicate = '';
+		if (after !== null) {
+			params.push(after);
+			predicate = ` AND kv.row_key COLLATE "C" > $${params.length}`;
+		}
+		const result = await db.query<StoredRow>(
+			`SELECT kv.row_key, kv.row_data FROM ${this.table} kv WHERE kv.table_name = $1 AND kv.row_key COLLATE "C" >= $2 AND kv.row_key COLLATE "C" < $3${predicate} AND (kv.expires_at IS NULL OR kv.expires_at > now()) ORDER BY kv.row_key COLLATE "C" LIMIT $4`,
+			params,
+			`kv_ordered_string_${after === null ? 'start' : 'next'}`,
+		);
+		return result.rows;
+	}
+
 	private async orderedWalk(
 		meta: KvQueryMeta,
 		params: CassandraParams,
@@ -1532,6 +1625,8 @@ export class PostgresKvQueryExecutor {
 		want: number,
 		db: PostgresQueryable,
 	): Promise<OrderedWalk | null> {
+		const stringBounds = after === null ? stringRangeBounds(meta, params, plan) : null;
+		if (stringBounds !== null) return this.stringRangeWalk(meta, params, stringBounds, want, db);
 		const range = orderedRange(meta, params, plan);
 		if (range === null) return null;
 		const afterValue = after === null ? null : lastKeySegmentValue(after);
