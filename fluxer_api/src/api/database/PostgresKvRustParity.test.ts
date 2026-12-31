@@ -19,6 +19,7 @@ const API_ONLY_INDEX_SUFFIXES = [
 	'partition_lookup_idx',
 	'partition_row_idx',
 	'row_key_numeric_idx',
+	'scim_groups_by_name_trgm_idx',
 ];
 
 const SHARED_LITERALS = [

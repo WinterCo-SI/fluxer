@@ -170,6 +170,28 @@ export class ScimRepository {
 	}
 
 	/**
+	 * One page of groups whose lowercase name contains `needle`, ordered by name, answered by the trigram
+	 * index on the name. `after` is the lowercase name the previous page ended on.
+	 */
+	async searchGroupPage(needle: string, after: string | null, limit: number): Promise<Array<ScimGroupByNameRow>> {
+		const query = ScimGroupsByName.select({
+			where: [
+				ScimGroupsByName.where.eq('bucket'),
+				ScimGroupsByName.where.contains('display_name_lower', 'needle'),
+				...(after ? [ScimGroupsByName.where.gt('display_name_lower', 'from_name')] : []),
+			],
+			limit,
+		});
+		return fetchMany<ScimGroupByNameRow>(
+			query.bind({
+				bucket: GROUPS_BY_NAME_BUCKET,
+				needle,
+				...(after ? {from_name: after} : {}),
+			}),
+		);
+	}
+
+	/**
 	 * Fills the name index from scim_groups once, for groups SCIM pushed before the index existed; a KV marker
 	 * records that it ran. Returns how many groups were indexed.
 	 */

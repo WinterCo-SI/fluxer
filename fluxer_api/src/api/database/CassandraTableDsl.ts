@@ -52,6 +52,8 @@ function compileWhere<Row extends object>(w: WhereExpr<Row>): string {
 			return `${col} >= :${param}`;
 		case 'tokenGt':
 			return `TOKEN(${col}) > TOKEN(:${param})`;
+		case 'contains':
+			return `${col} CONTAINS :${param}`;
 		default: {
 			const _exhaustive: never = w;
 			return _exhaustive;
@@ -728,6 +730,7 @@ WHERE ${pk.map((k) => `${k} = :${k}`).join(' AND ')};
 			lte: (col, param) => ({kind: 'lte', col, param: param ?? col}),
 			gte: (col, param) => ({kind: 'gte', col, param: param ?? col}),
 			tokenGt: (col, param) => ({kind: 'tokenGt', col, param}),
+			contains: (col, param) => ({kind: 'contains', col, param: param ?? col}),
 		},
 	};
 }

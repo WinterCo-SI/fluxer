@@ -438,7 +438,9 @@ describe('PostgresKvQueryExecutor string clustering ranges', () => {
 		partitionKey: ['bucket'],
 	});
 	const names = [...TRICKY_STRINGS, 'ab', 'b"a', '中文', 'z'];
-	const rows: Array<Row> = names.flatMap((name) => ['1', '2'].map((id) => ({bucket: 'groups', name, id, payload: 'p'})));
+	const rows: Array<Row> = names.flatMap((name) =>
+		['1', '2'].map((id) => ({bucket: 'groups', name, id, payload: 'p'})),
+	);
 
 	function check(query: PreparedQuery): void {
 		const {meta, plan} = planOf(query);
@@ -464,6 +466,18 @@ describe('PostgresKvQueryExecutor string clustering ranges', () => {
 			limit: 5,
 		}).bind({bucket: 'groups', from: 'a', to: 'a\uffff'});
 		check(query);
+	});
+
+	it('pushes a contains filter into the plan with a trimmed needle', () => {
+		const query = NameIndex.select({
+			where: [NameIndex.where.eq('bucket'), NameIndex.where.contains('name', 'needle')],
+			limit: 5,
+		}).bind({bucket: 'groups', needle: '50%_off\\x'});
+		const {plan} = planOf(query);
+		expect(plan.candidates).toMatchObject({
+			kind: 'range',
+			contains: {col: 'name', pattern: '%5 0 \\% \\_ o f f \\\\ x%'},
+		});
 	});
 
 	it('covers every row of an exclusive lower and inclusive upper bound', () => {

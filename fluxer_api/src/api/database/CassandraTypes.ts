@@ -174,6 +174,12 @@ export type WhereExpr<Row extends object> =
 			kind: 'tokenGt';
 			col: ColumnName<Row>;
 			param: string;
+	  }
+	| {
+			/** Case-insensitive substring match on a text column, backed by a trigram index on Postgres. */
+			kind: 'contains';
+			col: ColumnName<Row>;
+			param: string;
 	  };
 export type OrderBy<Row extends object> = {
 	col: ColumnName<Row>;
@@ -267,6 +273,7 @@ export interface Table<Row extends object, PK extends ColumnName<Row>, PartKey e
 		lte: <K extends ColumnName<Row>>(col: K, param?: string) => WhereExpr<Row>;
 		gte: <K extends ColumnName<Row>>(col: K, param?: string) => WhereExpr<Row>;
 		tokenGt: <K extends ColumnName<Row>>(col: K, param: string) => WhereExpr<Row>;
+		contains: <K extends ColumnName<Row>>(col: K, param?: string) => WhereExpr<Row>;
 	};
 }
 

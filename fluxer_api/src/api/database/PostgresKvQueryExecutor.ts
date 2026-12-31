@@ -74,10 +74,15 @@ interface OrderedWalk {
 	more: boolean;
 }
 
+interface ContainsFilter {
+	col: string;
+	pattern: string;
+}
+
 export type CandidatePlan =
 	| {kind: 'none'}
 	| {kind: 'rowKeys'; rowKeys: Array<string>}
-	| {kind: 'range'; lowerBound: string; upperBound: string}
+	| {kind: 'range'; lowerBound: string; upperBound: string; contains?: ContainsFilter}
 	| {kind: 'ranges'; lowerBounds: Array<string>; upperBounds: Array<string>}
 	| {kind: 'rangeGroups'; groups: Array<RangeGroup>}
 	| {kind: 'scan'};
@@ -403,6 +408,13 @@ export function matchesWhere(
 			case 'gte':
 				if (compareValues(row[clause.col], getParam(params, clause.param)) < 0) return false;
 				break;
+			case 'contains': {
+				const value = row[clause.col];
+				const needle = getParam(params, clause.param);
+				if (typeof value !== 'string' || typeof needle !== 'string') return false;
+				if (!value.toLowerCase().includes(needle.toLowerCase())) return false;
+				break;
+			}
 		}
 	}
 	return true;
@@ -629,6 +641,51 @@ function chunkableLeading(pinned: ReadonlyArray<PinnedColumn>): number {
 	return 0;
 }
 
+/**
+ * Escapes a substring for use inside a LIKE pattern with backslash as the escape character. Characters are
+ * spaced out to match the trigram index expression: pg_trgm needs three characters to form a trigram, so a
+ * two-character CJK search would otherwise match every row.
+ */
+function likePattern(needle: string): string {
+	const spaced = Array.from(needle.toLowerCase()).join(' ');
+	return `%${spaced.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/** The indexed text expression of a column's JSON field; must match the trigram index expression. */
+function containsExpression(column: string): string {
+	return `regexp_replace(lower(${column}), '', ' ', 'g')`;
+}
+
+/** The JSON field of a table column, as a literal so the planner can match the expression index. */
+function containsColumn(kvAlias: string, column: string): string {
+	return `${kvAlias}.row_data ->> '${column.replace(/'/g, "''")}'`;
+}
+
+/**
+ * A substring filter the plan can push into SQL, when the only other clauses are equality pins on the
+ * leading primary key columns. The trigram index on the searched column's JSON field answers it.
+ */
+function containsFilter(meta: KvQueryMeta, params: CassandraParams, pinnedCount: number): ContainsFilter | null {
+	const where = whereClauses(meta);
+	const pinnedColumns = new Set<string>();
+	for (const clause of where.slice(0, pinnedCount)) pinnedColumns.add(clause.col as string);
+	const rangeColumn = (meta.table.primaryKey as ReadonlyArray<string>)[pinnedCount];
+	let filter: ContainsFilter | null = null;
+	for (const clause of where) {
+		if (clause.kind !== 'contains') {
+			if (clause.kind === 'eq' && pinnedColumns.has(clause.col as string)) continue;
+			const isRange = clause.kind === 'gt' || clause.kind === 'gte' || clause.kind === 'lt' || clause.kind === 'lte';
+			if (isRange && rangeColumn !== undefined && clause.col === rangeColumn) continue;
+			return null;
+		}
+		if (filter !== null) return null;
+		const needle = getParam(params, clause.param);
+		if (typeof needle !== 'string' || needle === '') return null;
+		filter = {col: clause.col as string, pattern: likePattern(needle.toLowerCase())};
+	}
+	return filter;
+}
+
 function planIsExact(meta: KvQueryMeta, shape: QueryShape, pinned: ReadonlyArray<PinnedColumn>): boolean {
 	if (pinned.length !== shape.clauseCount) return false;
 	if (meta.limit !== undefined || meta.orderBy !== undefined) return false;
@@ -661,9 +718,15 @@ export function buildCandidatePlan(meta: KvQueryMeta, params: CassandraParams): 
 		}
 		if (prefixes.length === 1) {
 			const prefix = prefixes[0]!;
+			const contains = containsFilter(meta, params, leading);
 			return {
-				candidates: {kind: 'range', lowerBound: keyRangeLowerBound(prefix), upperBound: keyRangeUpperBound(prefix)},
-				exact,
+				candidates: {
+					kind: 'range',
+					lowerBound: keyRangeLowerBound(prefix),
+					upperBound: keyRangeUpperBound(prefix),
+					...(contains !== null ? {contains} : {}),
+				},
+				exact: exact && contains === null,
 			};
 		}
 		if (prefixes.length > MAX_PREFIX_RANGES) {
@@ -694,12 +757,15 @@ function planFragments(table: string, plan: Exclude<CandidatePlan, {kind: 'range
 	switch (plan.kind) {
 		case 'rowKeys':
 			return {source, predicate: ' AND kv.row_key = ANY($2::text[])', params: [plan.rowKeys]};
-		case 'range':
-			return {
-				source,
-				predicate: ' AND kv.row_key COLLATE "C" >= $2 AND kv.row_key COLLATE "C" < $3',
-				params: [plan.lowerBound, plan.upperBound],
-			};
+		case 'range': {
+			const params: Array<unknown> = [plan.lowerBound, plan.upperBound];
+			let predicate = ' AND kv.row_key COLLATE "C" >= $2 AND kv.row_key COLLATE "C" < $3';
+			if (plan.contains) {
+				params.push(plan.contains.pattern);
+				predicate += ` AND ${containsExpression(containsColumn('kv', plan.contains.col))} LIKE $4 ESCAPE '\\'`;
+			}
+			return {source, predicate, params};
+		}
 		case 'ranges':
 			return rangeFragments(table, plan);
 		default:
@@ -890,7 +956,11 @@ interface StringRangeBounds {
  * row_key bounds, so the scan can use the (table_name, row_key) index instead
  * of reading the whole partition.
  */
-export function stringRangeBounds(meta: KvQueryMeta, params: CassandraParams, plan: CandidatePlan): StringRangeBounds | null {
+export function stringRangeBounds(
+	meta: KvQueryMeta,
+	params: CassandraParams,
+	plan: CandidatePlan,
+): StringRangeBounds | null {
 	if (plan.kind !== 'range' || meta.orderBy !== undefined) return null;
 	const primaryKey = meta.table.primaryKey as ReadonlyArray<string>;
 	const partitionLength = meta.table.partitionKey.length;
@@ -913,6 +983,7 @@ export function stringRangeBounds(meta: KvQueryMeta, params: CassandraParams, pl
 		// Bounds are widened to a superset; the JavaScript filter trims the rest.
 		const open = key.slice(0, -1);
 		if (op === '>=' || op === '>') {
+			// Includes rows equal to `value`; the JavaScript filter drops them for a strict bound.
 			lower = lower === null || open > lower ? open : lower;
 		} else {
 			const bound = `${open}\uffff`;
@@ -920,7 +991,8 @@ export function stringRangeBounds(meta: KvQueryMeta, params: CassandraParams, pl
 		}
 		boundCount += 1;
 	}
-	if (boundCount === 0 || partitionLength + boundCount !== shape.clauseCount) return null;
+	const containsCount = whereClauses(meta).filter((clause) => clause.kind === 'contains').length;
+	if (boundCount === 0 || partitionLength + boundCount + containsCount !== shape.clauseCount) return null;
 	return {
 		lower: lower !== null && lower > plan.lowerBound ? lower : plan.lowerBound,
 		upper: upper !== null && upper < plan.upperBound ? upper : plan.upperBound,
@@ -1181,11 +1253,31 @@ export async function ensurePostgresKvSchema(client: IPostgresClient): Promise<v
 			await new Promise((resolve) => setTimeout(resolve, POSTGRES_KV_SCHEMA_RETRY_DELAY_MS));
 		}
 	}
+	await ensureTrigramSearchIndex(client);
 	await enableStatementStats(client);
 	if (await postgresKvIndexesPending(client)) {
 		void client
 			.session((db) => migratePostgresKvIndexes(db, client.kvTable()))
 			.catch((error: unknown) => logError({error, table: client.kvTable()}, 'Postgres KV sort_id migration failed'));
+	}
+}
+
+/**
+ * GIN trigram index behind the `contains` where kind for the SCIM group name index. Non-fatal: without it
+ * a substring search still returns the right rows, just by walking the partition.
+ */
+async function ensureTrigramSearchIndex(client: IPostgresClient): Promise<void> {
+	const kvTable = client.kvTable();
+	const table = quoteIdentifier(kvTable);
+	const index = quoteIdentifier(`${kvTable}_scim_groups_by_name_trgm_idx`);
+	try {
+		await client.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+		await client.query(
+			`CREATE INDEX CONCURRENTLY IF NOT EXISTS ${index} ON ${table} USING gin ((${containsExpression("row_data ->> 'display_name_lower'")}) gin_trgm_ops) WHERE table_name = 'scim_groups_by_name'`,
+		);
+	} catch (error) {
+		if (isConcurrentDdlConflict(error)) return;
+		logWarn({error}, 'Postgres KV could not create the SCIM group name trigram index');
 	}
 }
 
@@ -1596,6 +1688,57 @@ export class PostgresKvQueryExecutor {
 		}
 	}
 
+	private async containsRangeWalk(
+		meta: KvQueryMeta,
+		params: CassandraParams,
+		contains: ContainsFilter,
+		lower: string,
+		upper: string,
+		want: number,
+		db: PostgresQueryable,
+	): Promise<OrderedWalk> {
+		const entries: Array<PageEntry> = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const limit = want + 1;
+			const batch = await this.containsRangeBatch(meta, contains, lower, upper, cursor, limit, db);
+			for (let index = 0; index < batch.length; index += 1) {
+				const stored = batch[index]!;
+				cursor = stored.row_key;
+				const entry = this.matchingEntry(meta, stored, params);
+				if (entry) entries.push(entry);
+				if (entries.length === want) {
+					return {entries, after: cursor, more: index < batch.length - 1 || batch.length === limit};
+				}
+			}
+			if (batch.length < limit) return {entries, after: cursor, more: false};
+		}
+	}
+
+	private async containsRangeBatch(
+		meta: KvQueryMeta,
+		contains: ContainsFilter,
+		lower: string,
+		upper: string,
+		after: string | null,
+		limit: number,
+		db: PostgresQueryable,
+	): Promise<Array<StoredRow>> {
+		const params: Array<unknown> = [meta.table.name, lower, upper, contains.pattern];
+		let predicate = '';
+		if (after !== null) {
+			params.push(after);
+			predicate = ` AND kv.row_key COLLATE "C" > $${params.length}`;
+		}
+		params.push(limit);
+		const result = await db.query<StoredRow>(
+			`SELECT kv.row_key, kv.row_data FROM ${this.table} kv WHERE kv.table_name = $1 AND kv.row_key COLLATE "C" >= $2 AND kv.row_key COLLATE "C" < $3 AND ${containsExpression(containsColumn('kv', contains.col))} LIKE $4 ESCAPE '\\'${predicate} AND (kv.expires_at IS NULL OR kv.expires_at > now()) ORDER BY kv.row_key COLLATE "C" LIMIT $${params.length}`,
+			params,
+			'kv_ordered_contains',
+		);
+		return result.rows;
+	}
+
 	private async stringRangeBatch(
 		meta: KvQueryMeta,
 		bounds: StringRangeBounds,
@@ -1626,6 +1769,13 @@ export class PostgresKvQueryExecutor {
 		db: PostgresQueryable,
 	): Promise<OrderedWalk | null> {
 		const stringBounds = after === null ? stringRangeBounds(meta, params, plan) : null;
+		if (plan.kind === 'range' && plan.contains) {
+			const lower =
+				stringBounds !== null && stringBounds.lower > plan.lowerBound ? stringBounds.lower : plan.lowerBound;
+			const upper =
+				stringBounds !== null && stringBounds.upper < plan.upperBound ? stringBounds.upper : plan.upperBound;
+			return this.containsRangeWalk(meta, params, plan.contains, lower, upper, want, db);
+		}
 		if (stringBounds !== null) return this.stringRangeWalk(meta, params, stringBounds, want, db);
 		const range = orderedRange(meta, params, plan);
 		if (range === null) return null;
