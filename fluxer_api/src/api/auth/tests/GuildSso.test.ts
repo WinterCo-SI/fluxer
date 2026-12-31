@@ -12,6 +12,7 @@ import {
 	type TestAccount,
 } from '@app/api/auth/tests/AuthTestUtils';
 import {createUserID} from '@app/api/BrandedTypes';
+import {upsertOne} from '@app/api/database/CassandraQueryExecution';
 import {LocalDate} from '@app/api/database/LocalDate';
 import {
 	acceptInvite,
@@ -24,6 +25,7 @@ import {
 	updateRolePositions,
 } from '@app/api/guild/tests/GuildTestUtils';
 import {getInstanceConfigRepository, getUserRepository} from '@app/api/middleware/ServiceSingletons';
+import {ScimGroups} from '@app/api/Tables';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {createBuilder, createBuilderWithoutAuth} from '@app/api/test/TestRequestBuilder';
 import {AdminACLs} from '@fluxer/constants/src/AdminACLs';
@@ -213,19 +215,26 @@ describe('Guild SSO group configuration', () => {
 		expect((await page(`q=${tag}-zzz`)).groups).toEqual([]);
 	});
 
-	it('backfills the name index only when it is empty', async () => {
+	it('backfills groups missing from the name index once', async () => {
 		const scim = new ScimRepository();
 		const tag = `bf${randomUUID().slice(0, 8)}`;
-		await scim.upsertGroup({
-			partition: 'groups',
-			id: randomUUID(),
-			display_name: `${tag}-One`,
-			display_name_lower: `${tag}-one`,
-			external_id: null,
-			members: new Set(['1']),
-		});
+		// Written straight to scim_groups, as SCIM did before the name index existed.
+		await upsertOne(
+			ScimGroups.insert({
+				partition: 'groups',
+				id: randomUUID(),
+				display_name: `${tag}-Old`,
+				display_name_lower: `${tag}-old`,
+				external_id: null,
+				members: new Set(['1', '2']),
+			}),
+		);
+		expect(await scim.listGroupPage(tag, null, 5)).toEqual([]);
+		expect(await scim.backfillGroupNameIndex()).toBeGreaterThan(0);
+		expect((await scim.listGroupPage(tag, null, 5)).map((row) => [row.display_name, row.member_count])).toEqual([
+			[`${tag}-Old`, 2],
+		]);
 		expect(await scim.backfillGroupNameIndex()).toBe(0);
-		expect((await scim.listGroupPage(tag, null, 5)).map((row) => row.display_name)).toEqual([`${tag}-One`]);
 	});
 
 	it('auto-joins and grants mapped roles from SSO groups', async () => {

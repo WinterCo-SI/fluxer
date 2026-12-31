@@ -10,6 +10,7 @@ import type {
 	ScimUserIndexRow,
 	ScimUserRow,
 } from '@app/api/database/types/SsoTypes';
+import {getKVClient} from '@app/api/middleware/ServiceRegistry';
 import {
 	ScimGroups,
 	ScimGroupsByDisplayName,
@@ -25,6 +26,7 @@ const GROUPS_BY_NAME_BUCKET = 'groups';
 // Sorts after every character a group name uses, so `< prefix + END` bounds a prefix search.
 const PREFIX_END = '\uffff';
 const BACKFILL_BATCH = 64;
+const GROUPS_BY_NAME_BACKFILLED_KEY = 'scim:groups_by_name:backfilled';
 
 const USERS_PARTITION = 'users';
 const GROUPS_PARTITION = 'groups';
@@ -168,16 +170,12 @@ export class ScimRepository {
 	}
 
 	/**
-	 * Fills the name index from scim_groups when it is empty, for groups SCIM pushed before the index existed.
-	 * Returns how many groups were indexed.
+	 * Fills the name index from scim_groups once, for groups SCIM pushed before the index existed; a KV marker
+	 * records that it ran. Returns how many groups were indexed.
 	 */
 	async backfillGroupNameIndex(): Promise<number> {
-		const existing = await fetchOne<ScimGroupByNameRow>(
-			ScimGroupsByName.select({where: ScimGroupsByName.where.eq('bucket'), limit: 1}).bind({
-				bucket: GROUPS_BY_NAME_BUCKET,
-			}),
-		);
-		if (existing) return 0;
+		const kv = getKVClient();
+		if ((await kv.get(GROUPS_BY_NAME_BACKFILLED_KEY)) !== null) return 0;
 		const groups = await this.listGroups();
 		for (let start = 0; start < groups.length; start += BACKFILL_BATCH) {
 			await Promise.all(
@@ -194,6 +192,7 @@ export class ScimRepository {
 				),
 			);
 		}
+		await kv.set(GROUPS_BY_NAME_BACKFILLED_KEY, '1');
 		return groups.length;
 	}
 
