@@ -3,6 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {ensureDeletionQueueState} from '@app/api/app/DeletionQueueStartup';
 import {removeStoredSyntheticUsers} from '@app/api/app/SyntheticUserStartup';
+import {ScimRepository} from '@app/api/auth/services/ScimRepository';
 import {ipBlockExemptEmailCache} from '@app/api/ban/IpBlockExemptEmails';
 import type {APIConfig} from '@app/api/config/APIConfig';
 import {hasDatabaseQueryExecutor, setDatabaseQueryExecutor} from '@app/api/database/CassandraQueryExecution';
@@ -279,6 +280,15 @@ export function createInitializer(config: APIConfig, logger: LoggerInterface): (
 			await initializeRefreshCache(profileSubstringBlocklistCache, 'Profile substring blocklist cache', logger);
 			await initializeServiceSingletons();
 			logger.info('Service singletons initialized');
+			if (!config.dev.testModeEnabled) {
+				// Runs in the background so a large backfill does not hold up startup.
+				void new ScimRepository()
+					.backfillGroupNameIndex()
+					.then((count) => {
+						if (count > 0) logger.info({count}, 'Backfilled SCIM group name index');
+					})
+					.catch((error: unknown) => logger.error({error}, 'Failed to backfill SCIM group name index'));
+			}
 			await getCustomBadgeCatalog().initialize();
 			logger.info('Custom badge catalog initialized');
 			if (!config.dev.testModeEnabled) {

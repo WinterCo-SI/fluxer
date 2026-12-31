@@ -213,6 +213,21 @@ describe('Guild SSO group configuration', () => {
 		expect((await page(`q=${tag}-zzz`)).groups).toEqual([]);
 	});
 
+	it('backfills the name index only when it is empty', async () => {
+		const scim = new ScimRepository();
+		const tag = `bf${randomUUID().slice(0, 8)}`;
+		await scim.upsertGroup({
+			partition: 'groups',
+			id: randomUUID(),
+			display_name: `${tag}-One`,
+			display_name_lower: `${tag}-one`,
+			external_id: null,
+			members: new Set(['1']),
+		});
+		expect(await scim.backfillGroupNameIndex()).toBe(0);
+		expect((await scim.listGroupPage(tag, null, 5)).map((row) => row.display_name)).toEqual([`${tag}-One`]);
+	});
+
 	it('auto-joins and grants mapped roles from SSO groups', async () => {
 		await setRoleGroups(owner.token, staffRole, ['staff']);
 		await createBuilder(harness, owner.token)

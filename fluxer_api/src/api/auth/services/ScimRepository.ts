@@ -24,6 +24,7 @@ import {
 const GROUPS_BY_NAME_BUCKET = 'groups';
 // Sorts after every character a group name uses, so `< prefix + END` bounds a prefix search.
 const PREFIX_END = '\uffff';
+const BACKFILL_BATCH = 64;
 
 const USERS_PARTITION = 'users';
 const GROUPS_PARTITION = 'groups';
@@ -164,6 +165,36 @@ export class ScimRepository {
 				to_name: `${prefix}${PREFIX_END}`,
 			}),
 		);
+	}
+
+	/**
+	 * Fills the name index from scim_groups when it is empty, for groups SCIM pushed before the index existed.
+	 * Returns how many groups were indexed.
+	 */
+	async backfillGroupNameIndex(): Promise<number> {
+		const existing = await fetchOne<ScimGroupByNameRow>(
+			ScimGroupsByName.select({where: ScimGroupsByName.where.eq('bucket'), limit: 1}).bind({
+				bucket: GROUPS_BY_NAME_BUCKET,
+			}),
+		);
+		if (existing) return 0;
+		const groups = await this.listGroups();
+		for (let start = 0; start < groups.length; start += BACKFILL_BATCH) {
+			await Promise.all(
+				groups.slice(start, start + BACKFILL_BATCH).map((row) =>
+					upsertOne(
+						ScimGroupsByName.insert({
+							bucket: GROUPS_BY_NAME_BUCKET,
+							display_name_lower: row.display_name_lower,
+							id: row.id,
+							display_name: row.display_name,
+							member_count: row.members?.size ?? 0,
+						}),
+					),
+				),
+			);
+		}
+		return groups.length;
 	}
 
 	async upsertGroup(row: ScimGroupRow): Promise<void> {
