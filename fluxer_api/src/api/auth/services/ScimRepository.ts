@@ -3,6 +3,7 @@
 import {deleteOneOrMany, fetchMany, fetchOne, upsertOne} from '@app/api/database/CassandraQueryExecution';
 import type {
 	ScimGroupByExternalIdRow,
+	ScimGroupByNameRow,
 	ScimGroupIndexRow,
 	ScimGroupRow,
 	ScimUserByExternalIdRow,
@@ -13,19 +14,16 @@ import {
 	ScimGroups,
 	ScimGroupsByDisplayName,
 	ScimGroupsByExternalId,
+	ScimGroupsByName,
 	ScimUsers,
 	ScimUsersByExternalId,
 	ScimUsersByUserName,
 } from '@app/api/Tables';
 
-export interface ScimGroupSummary {
-	name: string;
-	memberCount: number;
-}
-
-const GROUP_SUMMARY_CACHE_MS = 60_000;
-let groupSummaryCache: {at: number; summaries: Array<ScimGroupSummary>} | null = null;
-let groupSummaryLoad: Promise<Array<ScimGroupSummary>> | null = null;
+// All groups share one name-ordered partition; tens of thousands of small rows fit it fine.
+const GROUPS_BY_NAME_BUCKET = 'groups';
+// Sorts after every character a group name uses, so `< prefix + END` bounds a prefix search.
+const PREFIX_END = '\uffff';
 
 const USERS_PARTITION = 'users';
 const GROUPS_PARTITION = 'groups';
@@ -143,31 +141,44 @@ export class ScimRepository {
 		return fetchMany<ScimGroupRow>(LIST_GROUPS_QUERY.bind({partition: GROUPS_PARTITION}));
 	}
 
-	async listGroupSummaries(): Promise<Array<ScimGroupSummary>> {
-		if (groupSummaryCache && Date.now() - groupSummaryCache.at < GROUP_SUMMARY_CACHE_MS) {
-			return groupSummaryCache.summaries;
-		}
-		groupSummaryLoad ??= this.listGroups()
-			.then((rows) => {
-				const summaries = rows
-					.map((row) => ({name: row.display_name, memberCount: row.members?.size ?? 0}))
-					.sort((a, b) => a.name.localeCompare(b.name));
-				groupSummaryCache = {at: Date.now(), summaries};
-				return summaries;
-			})
-			.finally(() => {
-				groupSummaryLoad = null;
-			});
-		return groupSummaryLoad;
+	/**
+	 * One page of groups whose lowercase name starts with `prefix`, ordered by name, reading only that page
+	 * from the name index. `after` is the lowercase name the previous page ended on.
+	 */
+	async listGroupPage(prefix: string, after: string | null, limit: number): Promise<Array<ScimGroupByNameRow>> {
+		const bounds = after
+			? [ScimGroupsByName.where.gt('display_name_lower', 'from_name')]
+			: [ScimGroupsByName.where.gte('display_name_lower', 'from_name')];
+		const query = ScimGroupsByName.select({
+			where: [
+				ScimGroupsByName.where.eq('bucket'),
+				...bounds,
+				ScimGroupsByName.where.lt('display_name_lower', 'to_name'),
+			],
+			limit,
+		});
+		return fetchMany<ScimGroupByNameRow>(
+			query.bind({
+				bucket: GROUPS_BY_NAME_BUCKET,
+				from_name: after && after >= prefix ? after : prefix,
+				to_name: `${prefix}${PREFIX_END}`,
+			}),
+		);
 	}
 
 	async upsertGroup(row: ScimGroupRow): Promise<void> {
-		groupSummaryCache = null;
 		const previous = await this.findGroupById(row.id);
 		if (previous) {
 			if (previous.display_name_lower !== row.display_name_lower) {
 				await deleteOneOrMany(
 					ScimGroupsByDisplayName.deleteByPk({
+						display_name_lower: previous.display_name_lower,
+						id: previous.id,
+					}),
+				);
+				await deleteOneOrMany(
+					ScimGroupsByName.deleteByPk({
+						bucket: GROUPS_BY_NAME_BUCKET,
 						display_name_lower: previous.display_name_lower,
 						id: previous.id,
 					}),
@@ -179,17 +190,32 @@ export class ScimRepository {
 		}
 		await upsertOne(ScimGroups.insert({...row, partition: GROUPS_PARTITION}));
 		await upsertOne(ScimGroupsByDisplayName.insert({display_name_lower: row.display_name_lower, id: row.id}));
+		await upsertOne(
+			ScimGroupsByName.insert({
+				bucket: GROUPS_BY_NAME_BUCKET,
+				display_name_lower: row.display_name_lower,
+				id: row.id,
+				display_name: row.display_name,
+				member_count: row.members?.size ?? 0,
+			}),
+		);
 		if (row.external_id) {
 			await upsertOne(ScimGroupsByExternalId.insert({external_id: row.external_id, id: row.id}));
 		}
 	}
 
 	async deleteGroup(id: string): Promise<void> {
-		groupSummaryCache = null;
 		const previous = await this.findGroupById(id);
 		if (!previous) return;
 		await deleteOneOrMany(ScimGroups.deleteByPk({partition: GROUPS_PARTITION, id}));
 		await deleteOneOrMany(ScimGroupsByDisplayName.deleteByPk({display_name_lower: previous.display_name_lower, id}));
+		await deleteOneOrMany(
+			ScimGroupsByName.deleteByPk({
+				bucket: GROUPS_BY_NAME_BUCKET,
+				display_name_lower: previous.display_name_lower,
+				id,
+			}),
+		);
 		if (previous.external_id) {
 			await deleteOneOrMany(ScimGroupsByExternalId.deleteByPk({external_id: previous.external_id, id}));
 		}

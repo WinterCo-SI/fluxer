@@ -81,6 +81,23 @@ export const SCIM_GROUP_BY_DISPLAY_NAME_COLUMNS = ['display_name_lower', 'id'] a
 	keyof ScimGroupIndexRow
 >;
 
+/** SCIM groups in one partition ordered by lowercase name, for paging and prefix search. */
+export interface ScimGroupByNameRow {
+	bucket: string;
+	display_name_lower: string;
+	id: string;
+	display_name: string;
+	member_count: number;
+}
+
+export const SCIM_GROUP_BY_NAME_COLUMNS = [
+	'bucket',
+	'display_name_lower',
+	'id',
+	'display_name',
+	'member_count',
+] as const satisfies ReadonlyArray<keyof ScimGroupByNameRow>;
+
 export interface ScimGroupByExternalIdRow {
 	external_id: string;
 	id: string;

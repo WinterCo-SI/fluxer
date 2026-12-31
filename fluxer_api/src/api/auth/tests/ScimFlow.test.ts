@@ -12,7 +12,7 @@ import {createUserID} from '@app/api/BrandedTypes';
 import {createGuild, createRole, getMember} from '@app/api/guild/tests/GuildTestUtils';
 import type {ApiTestHarness} from '@app/api/test/ApiTestHarness';
 import {createBuilder} from '@app/api/test/TestRequestBuilder';
-import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const SCIM_TOKEN = 'scim-test-token-0123456789abcdef0123456789abcdef';
 
@@ -162,8 +162,10 @@ describe('SCIM provisioning', () => {
 			.body({groups: ['staff']})
 			.expect(200)
 			.execute();
-		const boundLater = await getMember(harness, owner.token, guild.id, user.id);
-		expect(boundLater.roles).toEqual(expect.arrayContaining([staffRole, leadsRole]));
+		await vi.waitFor(async () => {
+			const boundLater = await getMember(harness, owner.token, guild.id, user.id);
+			expect(boundLater.roles).toEqual(expect.arrayContaining([staffRole, leadsRole]));
+		});
 	});
 
 	it('tracks group membership changes on the user SSO groups', async () => {

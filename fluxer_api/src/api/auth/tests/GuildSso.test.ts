@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {randomUUID} from 'node:crypto';
+import {ScimRepository} from '@app/api/auth/services/ScimRepository';
 import {
 	createAuthHarness,
 	createTestAccount,
@@ -166,26 +168,49 @@ describe('Guild SSO group configuration', () => {
 		expect(catalog.groups).toEqual([{name: 'staff', member_count: null, source: 'configured'}]);
 	});
 
-	it('pages and filters the group catalog', async () => {
+	it('pages the group catalog by name prefix', async () => {
+		const tag = `cat${randomUUID().slice(0, 8)}`;
+		const scim = new ScimRepository();
+		for (const [name, members] of [
+			[`${tag}-Gamma`, ['1']],
+			[`${tag}-alpha`, ['1', '2']],
+			[`${tag}-Beta`, []],
+		] as const) {
+			await scim.upsertGroup({
+				partition: 'groups',
+				id: randomUUID(),
+				display_name: name,
+				display_name_lower: name.toLowerCase(),
+				external_id: null,
+				members: new Set(members),
+			});
+		}
 		await createBuilder(harness, owner.token)
 			.patch(`/guilds/${guildId}/sso-config`)
-			.body({auto_join_groups: ['alpha', 'beta', 'gamma']})
+			.body({auto_join_groups: [`${tag}-manual`, 'elsewhere']})
 			.expect(200)
 			.execute();
 		interface Page {
-			groups: Array<{name: string}>;
-			total: number;
-			scim_total: number;
+			groups: Array<{name: string; member_count: number | null; source: string}>;
+			next_after: string | null;
 		}
 		const page = (query: string) =>
 			createBuilder<Page>(harness, owner.token).get(`/guilds/${guildId}/sso-groups?${query}`).expect(200).execute();
-		const second = await page('q=A&limit=1&offset=1');
-		expect(second.groups.map((group) => group.name)).toEqual(['beta']);
-		expect(second.total).toBe(3);
-		expect(second.scim_total).toBe(0);
-		const filtered = await page('q=gam');
-		expect(filtered.groups.map((group) => group.name)).toEqual(['gamma']);
-		expect(filtered.total).toBe(1);
+
+		const first = await page(`q=${tag.toUpperCase()}&limit=2`);
+		expect(first.groups).toEqual([
+			{name: `${tag}-manual`, member_count: null, source: 'configured'},
+			{name: `${tag}-alpha`, member_count: 2, source: 'scim'},
+			{name: `${tag}-Beta`, member_count: 0, source: 'scim'},
+		]);
+		expect(first.next_after).toBe(`${tag}-beta`);
+		const second = await page(`q=${tag}&limit=2&after=${first.next_after}`);
+		expect(second.groups.map((group) => group.name)).toEqual([`${tag}-Gamma`]);
+		expect(second.next_after).toBeNull();
+
+		// The picker sends an empty q before anything is typed.
+		await page('q=&after=&limit=1');
+		expect((await page(`q=${tag}-zzz`)).groups).toEqual([]);
 	});
 
 	it('auto-joins and grants mapped roles from SSO groups', async () => {

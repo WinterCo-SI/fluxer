@@ -59,17 +59,16 @@ export const GuildSsoGroupSchema = z.object({
 export type GuildSsoGroup = z.infer<typeof GuildSsoGroupSchema>;
 
 export const GuildSsoGroupsQuery = z.object({
-	q: z.string().trim().max(256).optional().default('').describe('Only groups whose name contains this text'),
-	limit: z.coerce.number().int().min(1).max(100).optional().default(50).describe('Number of groups to return'),
-	offset: z.coerce.number().int().min(0).optional().default(0).describe('Pagination offset'),
+	q: z.string().trim().max(256).nullish().describe('Only groups whose name starts with this text, ignoring case'),
+	after: z.string().max(256).nullish().describe('The next_after of the previous page'),
+	limit: z.coerce.number().int().min(1).max(100).optional().default(25).describe('Number of groups to return'),
 });
 
 export type GuildSsoGroupsQuery = z.infer<typeof GuildSsoGroupsQuery>;
 
 export const GuildSsoGroupsResponse = z.object({
 	groups: z.array(GuildSsoGroupSchema).describe('One page of SSO groups that can be picked, sorted by name'),
-	total: z.number().int().nonnegative().describe('Groups matching the query, across all pages'),
-	scim_total: z.number().int().nonnegative().describe('Groups the identity provider pushed through SCIM'),
+	next_after: z.string().nullable().describe('Pass as after to get the next page; null on the last page'),
 });
 
 export type GuildSsoGroupsResponse = z.infer<typeof GuildSsoGroupsResponse>;

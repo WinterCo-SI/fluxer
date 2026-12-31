@@ -13,8 +13,8 @@ import {MagnifyingGlassIcon, PlusIcon, XIcon} from '@phosphor-icons/react';
 import {useEffect, useRef, useState} from 'react';
 
 const SELECTED_SUMMARY = msg({
-	message: '{selected} of {total, plural, one {# group} other {# groups}} selected',
-	comment: 'Summary above the SSO group picker. {total} counts every group the picker offers.',
+	message: '{selected, plural, one {# group selected} other {# groups selected}}',
+	comment: 'Summary above the SSO group picker.',
 });
 const SEARCH_PLACEHOLDER = msg({
 	message: 'Search or type a group name',
@@ -63,44 +63,43 @@ export function sameGroups(a: ReadonlyArray<string>, b: ReadonlyArray<string>): 
 	return a.length === b.length && a.every((group) => b.includes(group));
 }
 
-export interface SsoGroupCatalog {
+interface SsoGroupCatalog {
 	readonly groups: ReadonlyArray<GuildSsoGroup>;
-	readonly total: number | null;
-	readonly scimTotal: number | null;
 	readonly loading: boolean;
 	readonly failed: boolean;
 	readonly hasMore: boolean;
 	readonly loadMore: () => void;
 }
 
-const CATALOG_PAGE_SIZE = 50;
+const CATALOG_PAGE_SIZE = 25;
 
-export function useSsoGroupCatalog(guildId: string, query: string, pageSize = CATALOG_PAGE_SIZE): SsoGroupCatalog {
+function useSsoGroupCatalog(guildId: string, query: string): SsoGroupCatalog {
 	const [groups, setGroups] = useState<Array<GuildSsoGroup>>([]);
-	const [total, setTotal] = useState<number | null>(null);
-	const [scimTotal, setScimTotal] = useState<number | null>(null);
+	const [nextAfter, setNextAfter] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [failed, setFailed] = useState(false);
 	const [more, setMore] = useState(0);
 	const loadedFor = useRef('');
 	useEffect(() => {
-		const key = `${guildId}\n${query}\n${pageSize}`;
+		const key = `${guildId}\n${query}`;
 		const fresh = loadedFor.current !== key;
-		const offset = fresh ? 0 : groups.length;
 		let cancelled = false;
 		setLoading(true);
 		const timer = setTimeout(
 			() => {
 				void http
 					.get<GuildSsoGroupsResponse>(Endpoints.GUILD_SSO_GROUPS(guildId), {
-						query: {q: query, limit: pageSize, offset},
+						query: {
+							q: query || undefined,
+							after: fresh ? undefined : (nextAfter ?? undefined),
+							limit: CATALOG_PAGE_SIZE,
+						},
 					})
 					.then((response) => {
 						if (cancelled) return;
 						loadedFor.current = key;
 						setGroups((previous) => (fresh ? response.body.groups : [...previous, ...response.body.groups]));
-						setTotal(response.body.total);
-						setScimTotal(response.body.scim_total);
+						setNextAfter(response.body.next_after);
 						setFailed(false);
 						setLoading(false);
 					})
@@ -116,15 +115,13 @@ export function useSsoGroupCatalog(guildId: string, query: string, pageSize = CA
 			cancelled = true;
 			clearTimeout(timer);
 		};
-		// groups.length is read only when appending a page; `more` triggers that.
-	}, [guildId, query, pageSize, more]);
+		// nextAfter is read only when appending a page; `more` triggers that.
+	}, [guildId, query, more]);
 	return {
 		groups,
-		total,
-		scimTotal,
 		loading,
 		failed,
-		hasMore: total !== null && groups.length < total,
+		hasMore: nextAfter !== null,
 		loadMore: () => setMore((count) => count + 1),
 	};
 }
@@ -160,7 +157,7 @@ export function SsoGroupPicker({guildId, selected, onChange, disabled}: SsoGroup
 	return (
 		<div className={styles.picker} data-flx="guild.sso.group-picker">
 			<div className={styles.summary} data-flx="guild.sso.group-picker.summary">
-				{i18n._(SELECTED_SUMMARY, {selected: selected.length, total: catalog.scimTotal ?? 0})}
+				{i18n._(SELECTED_SUMMARY, {selected: selected.length})}
 			</div>
 			{selected.length > 0 && (
 				<div className={styles.chips} data-flx="guild.sso.group-picker.chips">

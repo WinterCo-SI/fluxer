@@ -331,11 +331,13 @@ import {
 	type GuildSsoGroupIndexRow,
 	SCIM_GROUP_BY_DISPLAY_NAME_COLUMNS,
 	SCIM_GROUP_BY_EXTERNAL_ID_COLUMNS,
+	SCIM_GROUP_BY_NAME_COLUMNS,
 	SCIM_GROUP_COLUMNS,
 	SCIM_USER_BY_EXTERNAL_ID_COLUMNS,
 	SCIM_USER_BY_USER_NAME_COLUMNS,
 	SCIM_USER_COLUMNS,
 	type ScimGroupByExternalIdRow,
+	type ScimGroupByNameRow,
 	type ScimGroupIndexRow,
 	type ScimGroupRow,
 	type ScimUserByExternalIdRow,
@@ -1954,6 +1956,12 @@ export const ScimGroupsByDisplayName = defineTable<
 	columns: SCIM_GROUP_BY_DISPLAY_NAME_COLUMNS,
 	primaryKey: ['display_name_lower', 'id'],
 	partitionKey: ['display_name_lower'],
+});
+export const ScimGroupsByName = defineTable<ScimGroupByNameRow, 'bucket' | 'display_name_lower' | 'id', 'bucket'>({
+	name: 'scim_groups_by_name',
+	columns: SCIM_GROUP_BY_NAME_COLUMNS,
+	primaryKey: ['bucket', 'display_name_lower', 'id'],
+	partitionKey: ['bucket'],
 });
 export const ScimGroupsByExternalId = defineTable<ScimGroupByExternalIdRow, 'external_id' | 'id', 'external_id'>({
 	name: 'scim_groups_by_external_id',
