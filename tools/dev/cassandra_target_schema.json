@@ -10159,6 +10159,18 @@
 			"options": ""
 		},
 		{
+			"name": "scim_groups_by_name",
+			"columns": [
+				{"name": "bucket", "type": "text"},
+				{"name": "display_name_lower", "type": "text"},
+				{"name": "id", "type": "text"},
+				{"name": "display_name", "type": "text"},
+				{"name": "member_count", "type": "int"}
+			],
+			"primary_key": "((bucket), display_name_lower, id)",
+			"options": ""
+		},
+		{
 			"name": "scim_groups_by_external_id",
 			"columns": [
 				{"name": "external_id", "type": "text"},

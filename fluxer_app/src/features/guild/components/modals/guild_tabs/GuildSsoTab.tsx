@@ -6,7 +6,7 @@ import {
 } from '@app/features/app/components/dialogs/shared/PermissionComponents';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildSsoTab.module.css';
-import {SsoGroupPicker, sameGroups, useSsoGroupCatalog} from '@app/features/guild/components/sso/SsoGroupPicker';
+import {SsoGroupPicker, sameGroups} from '@app/features/guild/components/sso/SsoGroupPicker';
 import Guilds from '@app/features/guild/state/Guilds';
 import Permission from '@app/features/permissions/state/Permission';
 import {http} from '@app/features/platform/transport/RestTransport';
@@ -19,10 +19,6 @@ import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useState} from 'react';
 
-const STAT_IDP_GROUPS = msg({
-	message: 'Groups from your identity provider',
-	comment: 'Label of the count of SSO groups the identity provider pushed through SCIM, in community SSO settings.',
-});
 const STAT_BOUND_ROLES = msg({
 	message: 'Roles bound to SSO groups',
 	comment: 'Label of the count of community roles bound to at least one SSO group. Shown as "3 / 12".',
@@ -48,7 +44,6 @@ const UNKNOWN_ROLE = msg({
 const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
-	const catalog = useSsoGroupCatalog(guildId, '', 1);
 	const [config, setConfig] = useState<GuildSsoConfigResponse | null>(null);
 	const [joinRequired, setJoinRequired] = useState<Array<string>>([]);
 	const [autoJoin, setAutoJoin] = useState<Array<string>>([]);
@@ -109,7 +104,6 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 			.filter((roleId) => !guild.roles[roleId])
 			.map((roleId) => ({roleId, name: i18n._(UNKNOWN_ROLE), color: null})),
 	];
-	const scimGroupCount = catalog.scimTotal ?? '…';
 	const joinRuleGroupCount = new Set([...joinRequired, ...autoJoin]).size;
 	const dirty =
 		!sameGroups(joinRequired, config.join_required_groups) || !sameGroups(autoJoin, config.auto_join_groups);
@@ -133,10 +127,6 @@ const GuildSsoTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 	return (
 		<div className={styles.container}>
 			<div className={styles.stats}>
-				<div className={styles.stat}>
-					<span className={styles.statValue}>{scimGroupCount}</span>
-					<span className={styles.statLabel}>{i18n._(STAT_IDP_GROUPS)}</span>
-				</div>
 				<div className={styles.stat}>
 					<span className={styles.statValue}>
 						{boundRoles.length} / {assignableRoles.length}

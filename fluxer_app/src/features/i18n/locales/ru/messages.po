@@ -3240,9 +3240,9 @@ msgstr "{seconds, plural, one {# секунда} few {# секунды} many {# 
 msgid "{seconds, plural, one {Your invite link expires in # second.} other {Your invite link expires in # seconds.}}"
 msgstr "{seconds, plural, one {Срок действия ссылки-приглашения истекает через # секунду.} few {Срок действия ссылки-приглашения истекает через # секунды.} many {Срок действия ссылки-приглашения истекает через # секунд.} other {Срок действия ссылки-приглашения истекает через # секунды.}}"
 
-#. Summary above the SSO group picker. {total} counts every group the picker offers.
+#. Summary above the SSO group picker.
 #: src/features/guild/components/sso/SsoGroupPicker.tsx
-msgid "{selected} of {total, plural, one {# group} other {# groups}} selected"
+msgid "{selected, plural, one {# group selected} other {# groups selected}}"
 msgstr ""
 
 #. Small line above the gift name on the sign-in screen opened from a gift link. sender is a display name.
@@ -21591,11 +21591,6 @@ msgstr "Группа обновлена"
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Grouping"
 msgstr "Группировка"
-
-#. Label of the count of SSO groups the identity provider pushed through SCIM, in community SSO settings.
-#: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx
-msgid "Groups from your identity provider"
-msgstr ""
 
 #. Label of the count of distinct SSO groups used by the allowed and auto-join lists.
 #: src/features/guild/components/modals/guild_tabs/GuildSsoTab.tsx

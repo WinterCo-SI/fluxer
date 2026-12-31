@@ -10,8 +10,10 @@ import {
 	type RoleID,
 	type UserID,
 } from '@app/api/BrandedTypes';
+import {Logger} from '@app/api/Logger';
 import {LoginRequired} from '@app/api/middleware/AuthMiddleware';
 import {RateLimitMiddleware} from '@app/api/middleware/RateLimitMiddleware';
+import {createRequestCache} from '@app/api/middleware/RequestCacheMiddleware';
 import {OpenAPI} from '@app/api/middleware/ResponseTypeMiddleware';
 import {getGatewayService} from '@app/api/middleware/ServiceRegistry';
 import {getGuildRepository} from '@app/api/middleware/ServiceSingletons';
@@ -166,41 +168,40 @@ export function GuildSsoController(app: HonoApp) {
 			security: ['botToken', 'bearerToken', 'sessionToken'],
 			tags: ['Guilds'],
 			description:
-				'Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, plus group names this guild already uses. Filter with q and page with limit and offset. Requires MANAGE_ROLES or MANAGE_GUILD.',
+				'Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, sorted by name. The first page also lists group names this guild uses that SCIM never pushed. Filter by name prefix with q and page with after. Requires MANAGE_ROLES or MANAGE_GUILD.',
 		}),
 		async (ctx) => {
 			const guildId = createGuildID(ctx.req.valid('param').guild_id);
 			await requireAnySsoPermission(ctx, guildId);
-			const {q, limit, offset} = ctx.req.valid('query');
-			const summaries = await scimRepository.listGroupSummaries();
-			const known = new Set(summaries.map((group) => group.name));
-			const config = await ssoGroupRepository.getGuildConfig(guildId);
-			const configured = new Map<string, GuildSsoGroup>();
-			const toScim = (group: {name: string; memberCount: number}): GuildSsoGroup => ({
-				name: group.name,
-				member_count: group.memberCount,
+			const {q, after, limit} = ctx.req.valid('query');
+			const prefix = (q ?? '').toLowerCase();
+			// One extra row tells whether another page follows.
+			const rows = await scimRepository.listGroupPage(prefix, after ?? null, limit + 1);
+			const page = rows.slice(0, limit);
+			const groups: Array<GuildSsoGroup> = page.map((row) => ({
+				name: row.display_name,
+				member_count: row.member_count,
 				source: 'scim',
-			});
-			for (const name of [
-				...config.roleMappings.map(({group}) => group),
-				...config.joinRequiredGroups,
-				...config.autoJoinGroups,
-			]) {
-				if (!known.has(name)) configured.set(name, {name, member_count: null, source: 'configured'});
+			}));
+			if (!after) {
+				// Names the guild uses that SCIM never pushed lead the first page.
+				const config = await ssoGroupRepository.getGuildConfig(guildId);
+				const names = new Set([
+					...config.roleMappings.map(({group}) => group),
+					...config.joinRequiredGroups,
+					...config.autoJoinGroups,
+				]);
+				const configured: Array<GuildSsoGroup> = [];
+				for (const name of names) {
+					if (!name.toLowerCase().startsWith(prefix)) continue;
+					if (await scimRepository.findGroupByDisplayName(name)) continue;
+					configured.push({name, member_count: null, source: 'configured'});
+				}
+				groups.unshift(...configured.sort((a, b) => a.name.localeCompare(b.name)));
 			}
-			const needle = q.toLowerCase();
-			const matching = needle ? summaries.filter((group) => group.name.toLowerCase().includes(needle)) : summaries;
-			const extra = [...configured.values()].filter((group) => group.name.toLowerCase().includes(needle));
-			const page =
-				extra.length === 0
-					? matching.slice(offset, offset + limit).map(toScim)
-					: [...matching.map(toScim), ...extra]
-							.sort((a, b) => a.name.localeCompare(b.name))
-							.slice(offset, offset + limit);
 			return ctx.json({
-				groups: page,
-				total: matching.length + extra.length,
-				scim_total: summaries.length,
+				groups,
+				next_after: rows.length > limit ? (page.at(-1)?.display_name_lower ?? null) : null,
 			});
 		},
 	);
@@ -263,9 +264,23 @@ export function GuildSsoController(app: HonoApp) {
 			}
 			const saved = await ssoGroupRepository.setGuildConfig(guildId, {...current, roleMappings});
 			const addedGroups = groups.filter((group) => !previous.has(group));
-			const ssoService = ctx.get('ssoService');
-			for (const userId of await guildMembersInScimGroups(guildId, addedGroups)) {
-				await ssoService.syncStoredGroupsForUser(userId, ctx.get('requestCache'));
+			if (addedGroups.length > 0) {
+				// Granting the role to every member of a large group takes a while, so the save
+				// returns first and the members get the role in the background.
+				const ssoService = ctx.get('ssoService');
+				void (async () => {
+					const requestCache = createRequestCache();
+					for (const userId of await guildMembersInScimGroups(guildId, addedGroups)) {
+						await ssoService.syncStoredGroupsForUser(userId, requestCache).catch((error: unknown) => {
+							Logger.warn(
+								{error, user_id: userId.toString(), guild_id: guildId.toString()},
+								'Failed to apply SSO role',
+							);
+						});
+					}
+				})().catch((error: unknown) => {
+					Logger.warn({error, guild_id: guildId.toString()}, 'Failed to apply SSO role binding');
+				});
 			}
 			return ctx.json({groups: groupsOfRole(saved, roleId)});
 		},
