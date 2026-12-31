@@ -160,11 +160,14 @@ class PostgresClient implements IPostgresClient {
 			ssl: this.config.ssl ? {rejectUnauthorized: true, ca: normalizePem(this.config.sslCa)} : undefined,
 			max: this.config.maxConnections ?? 20,
 			scramMaxIterations: 0,
-			onConnect: synchronousCommit
-				? async (client) => {
-						await client.query(`SET synchronous_commit = ${synchronousCommit}`).catch(() => {});
-					}
-				: undefined,
+			onConnect: async (client) => {
+				if (synchronousCommit) {
+					await client.query(`SET synchronous_commit = ${synchronousCommit}`).catch(() => {});
+				}
+				// A generic plan cannot estimate a parameterized LIKE, and for a substring search it picks a
+				// primary-key scan that reads the whole partition. Always plan with the actual parameters.
+				await client.query('SET plan_cache_mode = force_custom_plan').catch(() => {});
+			},
 		};
 		const pool = new pg.Pool(poolConfig);
 		this.observePoolConnections(pool);
