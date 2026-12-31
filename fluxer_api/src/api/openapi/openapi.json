@@ -12515,7 +12515,7 @@
 					}
 				},
 				"summary": "List pickable SSO groups",
-				"description": "Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, sorted by name. The first page also lists group names this guild uses that SCIM never pushed. Filter by name prefix with q and page with after. Requires MANAGE_ROLES or MANAGE_GUILD.",
+				"description": "Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, sorted by name. The first page also lists group names this guild uses that SCIM never pushed. Filter by a case-insensitive substring of the name with q and page with after. A search that has not filled a page after reading a bounded number of groups returns next_after so the client can continue. Requires MANAGE_ROLES or MANAGE_GUILD.",
 				"security": [{"botToken": []}, {"sessionToken": []}],
 				"parameters": [
 					{

@@ -213,6 +213,18 @@ describe('Guild SSO group configuration', () => {
 		// The picker sends an empty q before anything is typed.
 		await page('q=&after=&limit=1');
 		expect((await page(`q=${tag}-zzz`)).groups).toEqual([]);
+
+		// A search matches anywhere in the name, not only at its start.
+		await scim.upsertGroup({
+			partition: 'groups',
+			id: randomUUID(),
+			display_name: `[AUTO] ${tag} 兴趣小组管理员`,
+			display_name_lower: `[auto] ${tag} 兴趣小组管理员`,
+			external_id: null,
+			members: new Set(['1']),
+		});
+		const inner = await page(`q=${encodeURIComponent('兴趣')}&limit=5`);
+		expect(inner.groups.map((group) => group.name)).toContain(`[AUTO] ${tag} 兴趣小组管理员`);
 	});
 
 	it('backfills groups missing from the name index once', async () => {

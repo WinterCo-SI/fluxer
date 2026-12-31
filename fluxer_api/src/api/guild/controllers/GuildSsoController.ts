@@ -10,6 +10,7 @@ import {
 	type RoleID,
 	type UserID,
 } from '@app/api/BrandedTypes';
+import type {ScimGroupByNameRow} from '@app/api/database/types/SsoTypes';
 import {Logger} from '@app/api/Logger';
 import {LoginRequired} from '@app/api/middleware/AuthMiddleware';
 import {RateLimitMiddleware} from '@app/api/middleware/RateLimitMiddleware';
@@ -36,6 +37,10 @@ import {
 	GuildSsoGroupsResponse,
 } from '@fluxer/schema/src/domains/guild/GuildSsoSchemas';
 import type {Context} from 'hono';
+
+// A name search reads the index in batches up to this many rows per request, then returns a cursor to continue.
+const SEARCH_SCAN_BATCH = 2000;
+const SEARCH_SCAN_BUDGET = 20_000;
 
 const ssoGroupRepository = new SsoGroupRepository();
 const scimRepository = new ScimRepository();
@@ -168,15 +173,36 @@ export function GuildSsoController(app: HonoApp) {
 			security: ['botToken', 'bearerToken', 'sessionToken'],
 			tags: ['Guilds'],
 			description:
-				'Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, sorted by name. The first page also lists group names this guild uses that SCIM never pushed. Filter by name prefix with q and page with after. Requires MANAGE_ROLES or MANAGE_GUILD.',
+				'Lists one page of the SSO groups the identity provider pushed through SCIM with their member counts, sorted by name. The first page also lists group names this guild uses that SCIM never pushed. Filter by a case-insensitive substring of the name with q and page with after. A search that has not filled a page after reading a bounded number of groups returns next_after so the client can continue. Requires MANAGE_ROLES or MANAGE_GUILD.',
 		}),
 		async (ctx) => {
 			const guildId = createGuildID(ctx.req.valid('param').guild_id);
 			await requireAnySsoPermission(ctx, guildId);
 			const {q, after, limit} = ctx.req.valid('query');
-			const prefix = (q ?? '').toLowerCase();
-			// One extra row tells whether another page follows.
-			const rows = await scimRepository.listGroupPage(prefix, after ?? null, limit + 1);
+			const needle = (q ?? '').toLowerCase();
+			// One extra row tells whether another page follows. A search matches anywhere in the name, which the
+			// name index can't seek to, so it walks the index in name order for a bounded number of rows and hands
+			// back a cursor when that budget runs out before the page fills.
+			const rows: Array<ScimGroupByNameRow> = [];
+			let searchCursor: string | null = after ?? null;
+			let searchExhausted = false;
+			if (needle === '') {
+				rows.push(...(await scimRepository.listGroupPage('', searchCursor, limit + 1)));
+			} else {
+				for (let scanned = 0; rows.length <= limit && scanned < SEARCH_SCAN_BUDGET; scanned += SEARCH_SCAN_BATCH) {
+					const batch = await scimRepository.listGroupPage('', searchCursor, SEARCH_SCAN_BATCH);
+					for (const row of batch) {
+						if (row.display_name_lower.includes(needle)) rows.push(row);
+						if (rows.length > limit) break;
+					}
+					if (rows.length > limit) break;
+					if (batch.length < SEARCH_SCAN_BATCH) {
+						searchExhausted = true;
+						break;
+					}
+					searchCursor = batch[batch.length - 1]!.display_name_lower;
+				}
+			}
 			const page = rows.slice(0, limit);
 			const groups: Array<GuildSsoGroup> = page.map((row) => ({
 				name: row.display_name,
@@ -193,16 +219,16 @@ export function GuildSsoController(app: HonoApp) {
 				]);
 				const configured: Array<GuildSsoGroup> = [];
 				for (const name of names) {
-					if (!name.toLowerCase().startsWith(prefix)) continue;
+					if (!name.toLowerCase().includes(needle)) continue;
 					if (await scimRepository.findGroupByDisplayName(name)) continue;
 					configured.push({name, member_count: null, source: 'configured'});
 				}
 				groups.unshift(...configured.sort((a, b) => a.name.localeCompare(b.name)));
 			}
-			return ctx.json({
-				groups,
-				next_after: rows.length > limit ? (page.at(-1)?.display_name_lower ?? null) : null,
-			});
+			let nextAfter: string | null = null;
+			if (rows.length > limit) nextAfter = page.at(-1)?.display_name_lower ?? null;
+			else if (needle !== '' && !searchExhausted) nextAfter = searchCursor;
+			return ctx.json({groups, next_after: nextAfter});
 		},
 	);
 	app.get(
